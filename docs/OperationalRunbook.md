@@ -156,6 +156,37 @@ runCleanup().then(r => console.log(r)).catch(console.error);
 
 ---
 
+## Uploaded Tests (Papers)
+
+A teacher's own ready-made test, kept exactly as written and independent of
+the subject/chapter/topic question bank.
+
+1. **Import** — the question PDF + answer key are transcribed to JSON (format at
+   the top of `backend/src/modules/papers/paper-file.ts`), then:
+   ```bash
+   cd backend
+   npx tsx --env-file ../.env scripts/import-paper.ts paper.json --teacher <username>          # check only
+   npx tsx --env-file ../.env scripts/import-paper.ts paper.json --teacher <username> --write  # save
+   ```
+   Picture questions (diagrams, chemical structures, tables) are not
+   transcribed at all — not even their answer. They are marked
+   `{ "number": 7, "image": true }` and saved as empty numbered slots.
+   `--replace` re-imports a corrected file under the same name and keeps
+   picture questions already added for the same numbers.
+2. **Picture questions** — in Telegram, `/paper` → pick the test → tap the
+   question (e.g. Q7 ⏳) → send its photo (whole question, options included) →
+   choose the type → type the answer → Save. `/start` returns to
+   question-bank uploads.
+3. **Schedule** — Generate New Test → *Or use a test you uploaded* → name,
+   duration, date → Create. This makes an ordinary DRAFT test (then *Mark as
+   Scheduled* as usual). A paper with picture questions still missing cannot
+   be picked.
+
+A created test holds its own copy of the questions: changing or re-importing
+the paper later does not alter tests already made from it.
+
+---
+
 ## Adding a New Teacher
 
 1. Create a Teacher record in the DB with their `telegramUserId`:

@@ -8,3 +8,4 @@ export * from './attempt.schema';
 export * from './batch.schema';
 export * from './organisation.schema';
 export * from './rag.schema';
+export * from './paper.schema';

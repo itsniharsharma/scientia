@@ -9,6 +9,7 @@ import type {
   TopicOption,
   ReplacementPoolQuestion,
   TestAnalyticsDto,
+  PaperSummaryDto,
 } from '../types/test';
 
 // ─── Test Bank Endpoints (existing, no auth required) ────────────────────────
@@ -40,6 +41,21 @@ export async function generateTest(data: {
   batchId?: string;
 }): Promise<TestWithQuestionsDto> {
   const res = await api.post<TestWithQuestionsDto>('/tests/generate', data);
+  return res.data;
+}
+
+// ─── Uploaded papers ─────────────────────────────────────────────────────────
+
+export async function fetchPapers(): Promise<PaperSummaryDto[]> {
+  const res = await api.get<PaperSummaryDto[]>('/papers');
+  return res.data;
+}
+
+export async function createTestFromPaper(
+  paperId: string,
+  data: { name: string; durationMinutes: number; scheduledAt: string; batchId?: string },
+): Promise<TestWithQuestionsDto> {
+  const res = await api.post<TestWithQuestionsDto>(`/papers/${paperId}/tests`, data);
   return res.data;
 }
 

@@ -6,9 +6,11 @@ import {
   fetchChaptersBySubject,
   fetchTopicsByChapter,
   generateTest,
+  fetchPapers,
+  createTestFromPaper,
 } from '../../lib/tests.api';
 import { ROUTES } from '../../routes';
-import type { SubjectOption, ChapterOption, TopicOption } from '../../types/test';
+import type { SubjectOption, ChapterOption, TopicOption, PaperSummaryDto } from '../../types/test';
 
 // ─── Step indicator ───────────────────────────────────────────────────────────
 
@@ -23,14 +25,19 @@ const STEPS = [
   'Generate',
 ];
 
-function StepIndicator({ current, total }: { current: number; total: number }) {
+// Which of the steps above each kind of test goes through. A test made from an
+// uploaded paper already has its subject and questions, so it skips 2–5.
+const BANK_FLOW = [1, 2, 3, 4, 5, 6, 7, 8];
+const PAPER_FLOW = [1, 6, 7, 8];
+
+function StepIndicator({ current, total, label }: { current: number; total: number; label: string }) {
   return (
     <div className="mb-8">
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
           Step {current} of {total}
         </span>
-        <span className="text-xs text-slate-400 dark:text-slate-500">{STEPS[current - 1]}</span>
+        <span className="text-xs text-slate-400 dark:text-slate-500">{label}</span>
       </div>
       <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-700">
         <div
@@ -53,6 +60,7 @@ function StepCard({
   nextLabel = 'Next',
   nextDisabled = false,
   loading = false,
+  loadingLabel = 'Generating...',
 }: {
   title: string;
   subtitle?: string;
@@ -62,6 +70,7 @@ function StepCard({
   nextLabel?: string;
   nextDisabled?: boolean;
   loading?: boolean;
+  loadingLabel?: string;
 }) {
   return (
     <div>
@@ -86,7 +95,7 @@ function StepCard({
           disabled={nextDisabled || loading}
           className="rounded-xl bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors dark:bg-brand-600 dark:hover:bg-brand-700"
         >
-          {loading ? 'Generating...' : nextLabel}
+          {loading ? loadingLabel : nextLabel}
         </button>
       </div>
     </div>
@@ -99,8 +108,14 @@ export function TestCreatePage() {
   const navigate = useNavigate();
   // batchId is optional — present when navigating from /teacher/batches/:batchId/tests/new
   const { batchId } = useParams<{ batchId?: string }>();
-  const [step, setStep] = useState(1);
+  const [stepIndex, setStepIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  // Set when the teacher picks one of their uploaded papers instead of
+  // generating from the question bank.
+  const [paper, setPaper] = useState<PaperSummaryDto | null>(null);
+  const flow = paper ? PAPER_FLOW : BANK_FLOW;
+  const step = flow[stepIndex];
 
   // Form state
   const [testName, setTestName] = useState('');
@@ -135,33 +150,62 @@ export function TestCreatePage() {
   });
   const topics = chapterTopicQueries.data ?? [];
 
+  const { data: papers } = useQuery({
+    queryKey: ['papers'],
+    queryFn: fetchPapers,
+    enabled: step === 1,
+  });
+
+  const onCreated = (data: { id: string }) => {
+    if (batchId) {
+      navigate(ROUTES.TEACHER_BATCH(batchId));
+    } else {
+      navigate(ROUTES.TEACHER_TEST_REVIEW(data.id));
+    }
+  };
+  const onCreateError = (err: unknown) => {
+    const data = (err as { response?: { data?: { error?: unknown; details?: { field: string; message: string }[] } } })?.response?.data;
+    if (data?.details && data.details.length > 0) {
+      const first = data.details[0];
+      setError(`${first.field ? first.field + ': ' : ''}${first.message}`);
+    } else {
+      setError(typeof data?.error === 'string' ? data.error : 'Failed to generate test. Please try again.');
+    }
+  };
+
   const generateMutation = useMutation({
     mutationFn: generateTest,
-    onSuccess: (data) => {
-      if (batchId) {
-        navigate(ROUTES.TEACHER_BATCH(batchId));
-      } else {
-        navigate(ROUTES.TEACHER_TEST_REVIEW(data.id));
-      }
-    },
-    onError: (err: unknown) => {
-      const data = (err as { response?: { data?: { error?: unknown; details?: { field: string; message: string }[] } } })?.response?.data;
-      if (data?.details && data.details.length > 0) {
-        const first = data.details[0];
-        setError(`${first.field ? first.field + ': ' : ''}${first.message}`);
-      } else {
-        setError(typeof data?.error === 'string' ? data.error : 'Failed to generate test. Please try again.');
-      }
-    },
+    onSuccess: onCreated,
+    onError: onCreateError,
+  });
+
+  const fromPaperMutation = useMutation({
+    mutationFn: (p: PaperSummaryDto) =>
+      createTestFromPaper(p.id, {
+        name: testName,
+        durationMinutes,
+        scheduledAt: new Date(scheduledAt).toISOString(),
+        ...(batchId ? { batchId } : {}),
+      }),
+    onSuccess: onCreated,
+    onError: onCreateError,
   });
 
   const next = () => {
     setError(null);
-    setStep((s) => s + 1);
+    setStepIndex((i) => i + 1);
   };
   const back = () => {
     setError(null);
-    setStep((s) => s - 1);
+    setStepIndex((i) => i - 1);
+  };
+
+  const choosePaper = (p: PaperSummaryDto | null) => {
+    setError(null);
+    // Name the test after the paper unless the teacher already typed a name of their own.
+    if (p && (!testName.trim() || testName === paper?.name)) setTestName(p.name);
+    if (!p && paper && testName === paper.name) setTestName('');
+    setPaper(p);
   };
 
   const toggleId = (id: string, list: string[], setter: (l: string[]) => void) => {
@@ -169,6 +213,11 @@ export function TestCreatePage() {
   };
 
   const handleGenerate = () => {
+    if (paper) {
+      setError(null);
+      fromPaperMutation.mutate(paper);
+      return;
+    }
     if (!selectedSubject) return;
     setError(null);
     generateMutation.mutate({
@@ -203,7 +252,11 @@ export function TestCreatePage() {
       </div>
 
       <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
-        <StepIndicator current={step} total={8} />
+        <StepIndicator
+          current={stepIndex + 1}
+          total={flow.length}
+          label={paper && step === 8 ? 'Create' : STEPS[step - 1]}
+        />
 
         {error && (
           <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
@@ -226,6 +279,19 @@ export function TestCreatePage() {
               className={inputClass}
               autoFocus
             />
+            {paper && (
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm dark:border-brand-800 dark:bg-brand-900/30">
+                <span className="text-brand-800 dark:text-brand-300">
+                  Questions from your uploaded test <b>{paper.name}</b> · {paper.questionCount} questions
+                </span>
+                <button
+                  onClick={() => choosePaper(null)}
+                  className="shrink-0 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
+                >
+                  Use question bank instead
+                </button>
+              </div>
+            )}
           </StepCard>
         )}
 
@@ -458,20 +524,33 @@ export function TestCreatePage() {
         {/* Step 8: Review & Generate */}
         {step === 8 && (
           <StepCard
-            title="Review & Generate"
-            subtitle="Everything look good? Click generate to create your test."
+            title={paper ? 'Review & Create' : 'Review & Generate'}
+            subtitle={
+              paper
+                ? 'Everything look good? The questions are used exactly as uploaded.'
+                : 'Everything look good? Click generate to create your test.'
+            }
             onBack={back}
             onNext={handleGenerate}
-            nextLabel="Generate Test"
-            loading={generateMutation.isPending}
+            nextLabel={paper ? 'Create Test' : 'Generate Test'}
+            loading={paper ? fromPaperMutation.isPending : generateMutation.isPending}
+            loadingLabel={paper ? 'Creating...' : 'Generating...'}
           >
             <div className="rounded-xl border border-slate-100 bg-slate-50 divide-y divide-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:divide-slate-700">
               {[
                 ['Test Name', testName],
-                ['Subject', selectedSubject?.name ?? ''],
-                ['Chapters', `${selectedChapterIds.length} selected`],
-                ['Topics', `${selectedTopicIds.length} selected`],
-                ['Questions', String(questionCount)],
+                ...(paper
+                  ? [
+                      ['Uploaded test', paper.name],
+                      ['Subject', paper.subjectName],
+                      ['Questions', String(paper.questionCount)],
+                    ]
+                  : [
+                      ['Subject', selectedSubject?.name ?? ''],
+                      ['Chapters', `${selectedChapterIds.length} selected`],
+                      ['Topics', `${selectedTopicIds.length} selected`],
+                      ['Questions', String(questionCount)],
+                    ]),
                 ['Duration', `${durationMinutes} minutes`],
                 [
                   'Scheduled',
@@ -491,6 +570,73 @@ export function TestCreatePage() {
             </div>
           </StepCard>
         )}
+      </div>
+
+      {step === 1 && papers && papers.length > 0 && (
+        <UploadedTests papers={papers} selectedId={paper?.id ?? null} onSelect={choosePaper} />
+      )}
+    </div>
+  );
+}
+
+// ─── Uploaded papers ──────────────────────────────────────────────────────────
+
+function UploadedTests({
+  papers,
+  selectedId,
+  onSelect,
+}: {
+  papers: PaperSummaryDto[];
+  selectedId: string | null;
+  onSelect: (paper: PaperSummaryDto | null) => void;
+}) {
+  return (
+    <div className="mt-6 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
+      <h2 className="text-base font-semibold text-slate-900 dark:text-white">Or use a test you uploaded</h2>
+      <p className="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">
+        Its questions are used exactly as uploaded — no subject, chapter or topic selection needed.
+      </p>
+      <div className="flex flex-col gap-2">
+        {papers.map((p) => {
+          const selected = p.id === selectedId;
+          const waiting = p.pendingImages.length > 0;
+          return (
+            <button
+              key={p.id}
+              onClick={() => onSelect(selected ? null : p)}
+              disabled={waiting}
+              className={[
+                'rounded-xl border px-4 py-3 text-left transition-colors disabled:cursor-not-allowed',
+                selected
+                  ? 'border-brand-400 bg-brand-50 dark:border-brand-600 dark:bg-brand-900/30'
+                  : waiting
+                    ? 'border-slate-200 opacity-70 dark:border-slate-700'
+                    : 'border-slate-200 hover:border-brand-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:border-brand-700 dark:hover:bg-slate-800',
+              ].join(' ')}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span
+                  className={[
+                    'text-sm font-medium',
+                    selected ? 'text-brand-700 dark:text-brand-400' : 'text-slate-800 dark:text-slate-100',
+                  ].join(' ')}
+                >
+                  {p.name}
+                </span>
+                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+                  {p.subjectName} · {p.questionCount} questions
+                </span>
+              </div>
+              {waiting && (
+                <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                  Picture question{p.pendingImages.length === 1 ? '' : 's'}{' '}
+                  {p.pendingImages.map((n) => `Q${n}`).join(', ')} still{' '}
+                  {p.pendingImages.length === 1 ? 'needs' : 'need'} to be added from Telegram (/paper).
+                </p>
+              )}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

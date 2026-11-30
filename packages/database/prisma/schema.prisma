@@ -15,6 +15,7 @@ model Subject {
 
   chapters  Chapter[]
   tests     Test[]
+  papers    Paper[]
 
   @@map("subjects")
 }
@@ -157,6 +158,7 @@ model Teacher {
   tests                Test[]
   batches              Batch[]
   uploadJobs           UploadJob[]
+  papers               Paper[]
   teacherOrganisations TeacherOrganisation[]
   studentAssignments   StudentOrganisation[] @relation("AssignedByTeacher")
 
@@ -371,6 +373,55 @@ model Response {
   @@index([attemptId])
   @@index([testQuestionId])
   @@map("responses")
+}
+
+// ─── Uploaded papers ──────────────────────────────────────────────────────────
+// A teacher's own ready-made test, imported from a question PDF + answer key
+// and kept exactly as written — not split into the subject/chapter/topic
+// question bank and never drawn on by test generation. Scheduling a paper
+// copies its questions into an ordinary Test (as TestQuestion snapshots), so
+// exams, scoring and analytics treat it like any other test.
+
+model Paper {
+  id        String   @id @default(uuid())
+  teacherId String
+  subjectId String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  teacher   Teacher         @relation(fields: [teacherId], references: [id])
+  subject   Subject         @relation(fields: [subjectId], references: [id])
+  questions PaperQuestion[]
+
+  @@unique([teacherId, name])
+  @@map("papers")
+}
+
+model PaperQuestion {
+  id               String       @id @default(uuid())
+  paperId          String
+  // Question number as printed in the PDF.
+  number           Int
+  // Picture questions (diagram, structure, table) are not transcribed at all:
+  // imageRequired marks an empty slot holding only the number, and the
+  // teacher fills it from Telegram (/paper) with the photo, type and answer.
+  // Until then questionType, optionsJson and correctAnswerJson are null.
+  imageRequired    Boolean       @default(false)
+  questionType     QuestionType?
+  questionText     String?       @db.Text
+  questionImageUrl String?
+  latexContent     String?       @db.Text
+  // Same shapes as TestQuestion.optionsJson / correctAnswerJson.
+  optionsJson       Json?
+  correctAnswerJson Json?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@unique([paperId, number])
+  @@map("paper_questions")
 }
 
 // ─── Exam integrity ───────────────────────────────────────────────────────────

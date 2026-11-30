@@ -38,6 +38,15 @@ import { validateAnswerOrNull } from '../services/validation.service';
 import { createChapterInBot, createTopicInBot } from './telegram.create';
 import { downloadTelegramFile } from './telegram.document';
 import { getRagService } from '../../modules/rag/rag.service';
+import { typeLabel, getAnswerFormatHint, normalizeAnswer } from './telegram.answers';
+import {
+  inPaperMode,
+  clearPaperMode,
+  cancelPaperStep,
+  handlePaperPhoto,
+  handlePaperText,
+  handlePaperCallback,
+} from './telegram.paper';
 
 // ── Internal utilities ────────────────────────────────────────────────────────
 
@@ -49,40 +58,6 @@ async function safeEdit(ctx: BotContext, text: string, extra?: any): Promise<voi
     // Message too old to edit (deleted / >48h old) — send a new one
     await ctx.reply(text, extra);
   }
-}
-
-function typeLabel(type: UploadQuestionType): string {
-  const map: Record<UploadQuestionType, string> = {
-    SINGLE:     'Single Correct',
-    MULTI:      'Multiple Correct',
-    INTEGER:    'Integer',
-    TRUE_FALSE: 'True / False',
-  };
-  return map[type];
-}
-
-function getAnswerFormatHint(type: UploadQuestionType): string {
-  const map: Record<UploadQuestionType, string> = {
-    SINGLE:     'Type the correct option: <b>1</b>, <b>2</b>, <b>3</b>, or <b>4</b>\n<i>(A, B, C, D also accepted)</i>',
-    MULTI:      'Type all correct options without spaces, e.g. <b>12</b> or <b>134</b>\n<i>(letters like ABD also accepted)</i>',
-    INTEGER:    'Type the correct whole number, e.g. <b>42</b> or <b>-5</b>',
-    TRUE_FALSE: 'Type <b>True</b> or <b>False</b>',
-  };
-  return map[type];
-}
-
-// Maps 1–4 to A–D so downstream code (buildOptions) always receives letters
-function digitToLetter(c: string): string {
-  return { '1': 'A', '2': 'B', '3': 'C', '4': 'D' }[c] ?? c;
-}
-
-function normalizeAnswer(type: UploadQuestionType, raw: string): string {
-  const a = raw.trim().toUpperCase();
-  if (type === 'SINGLE') return digitToLetter(a);
-  // Deduplicate, convert digits, sort alphabetically (e.g. "31B" → "ABC")
-  if (type === 'MULTI')  return [...new Set(a.split('').map(digitToLetter))].sort().join('');
-  if (type === 'TRUE_FALSE') return a.charAt(0) + a.slice(1).toLowerCase();
-  return a; // INTEGER: preserve as-is
 }
 
 function buildSummary(session: TelegramSession): string {
@@ -669,6 +644,9 @@ export async function handleStart(ctx: BotContext): Promise<void> {
   }
 
   // ── Normal /start flow for linked teachers ────────────────────────────────────
+  // /start always means question-bank uploads; leave /paper mode if in it.
+  if (inPaperMode(ctx.session)) ctx.session = clearPaperMode(ctx.session);
+
   const { subjectId, chapterId, topicId } = ctx.session;
 
   if (topicId) {
@@ -721,6 +699,7 @@ export async function handleHelp(ctx: BotContext): Promise<void> {
     '/current — Show current subject / chapter / topic\n' +
     '/change — Change subject, chapter, or topic\n' +
     '/cancel — Cancel an in-progress upload or creation\n' +
+    '/paper — Send photos for the picture questions of your uploaded tests\n' +
     '/cleanup — Retry orphaned upload jobs (Admin)\n' +
     '/help — This message',
     { parse_mode: 'HTML' },
@@ -785,6 +764,11 @@ export async function handleChange(ctx: BotContext): Promise<void> {
 }
 
 export async function handleCancel(ctx: BotContext): Promise<void> {
+  if (inPaperMode(ctx.session)) {
+    await cancelPaperStep(ctx);
+    return;
+  }
+
   const { step } = ctx.session;
 
   if (!step) {
@@ -808,6 +792,12 @@ export async function handlePhoto(ctx: BotContext): Promise<void> {
   if (ctx.session.step === 'CREATING_CHAPTER' || ctx.session.step === 'CREATING_TOPIC') {
     const what = ctx.session.step === 'CREATING_CHAPTER' ? 'chapter' : 'topic';
     await ctx.reply(`📝 Please type the ${what} name first, or send /cancel to abort.`);
+    return;
+  }
+
+  // /paper mode: the photo belongs to an uploaded paper, not the question bank.
+  if (inPaperMode(ctx.session)) {
+    await handlePaperPhoto(ctx);
     return;
   }
 
@@ -869,6 +859,7 @@ export async function handleText(ctx: BotContext): Promise<void> {
   // Create flows take priority — user is typing a name, not an answer
   if (step === 'CREATING_CHAPTER') { await handleCreateChapterText(ctx, text); return; }
   if (step === 'CREATING_TOPIC')   { await handleCreateTopicText(ctx, text);   return; }
+  if (inPaperMode(ctx.session))    { await handlePaperText(ctx);               return; }
 
   if (step !== 'AWAITING_ANSWER' || !questionType) {
     if (!ctx.session.topicId) {
@@ -907,6 +898,9 @@ export async function handleCallback(ctx: BotContext): Promise<void> {
 
   // Dismiss the spinner immediately so the UI feels responsive
   await ctx.answerCbQuery().catch(() => {});
+
+  // Uploaded papers (/paper)
+  if (data.startsWith('ppr_')) return handlePaperCallback(ctx, data);
 
   // Navigation — subjects
   if (data.startsWith('sel_sub:')) return selectSubject(ctx, data.slice(8));

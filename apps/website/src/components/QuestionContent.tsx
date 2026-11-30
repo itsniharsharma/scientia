@@ -19,7 +19,9 @@ export function QuestionContent({
   return (
     <div className={['space-y-3', className].join(' ').trim()}>
       {questionText && (
-        <p className="text-base text-slate-800 leading-relaxed dark:text-slate-100">{questionText}</p>
+        // pre-line: keep the line breaks of multi-part questions
+        // (Statement I / Statement II, Assertion / Reason).
+        <p className="whitespace-pre-line text-base text-slate-800 leading-relaxed dark:text-slate-100">{questionText}</p>
       )}
       <QuestionImage
         url={questionImageUrl}

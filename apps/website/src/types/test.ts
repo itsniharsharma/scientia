@@ -113,3 +113,17 @@ export interface TestAnalyticsDto {
   };
   students: TestAnalyticsStudentDto[];
 }
+
+// ─── Uploaded papers ──────────────────────────────────────────────────────────
+
+export interface PaperSummaryDto {
+  id: string;
+  name: string;
+  subjectId: string;
+  subjectName: string;
+  questionCount: number;
+  pictureQuestions: number;
+  // Picture questions not yet added from Telegram.
+  pendingImages: number[];
+  createdAt: string;
+}
