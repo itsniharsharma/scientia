@@ -29,7 +29,7 @@ export async function requireTeacherOrgMember(
     include: { organisation: { select: { id: true, name: true } } },
   });
   if (!membership) {
-    throw new ForbiddenError('You are not authorized for this organisation');
+    throw new ForbiddenError('You are not authorized for this school');
   }
   return membership.organisation;
 }
@@ -53,7 +53,7 @@ export async function registerOrganisation(
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-      throw new ConflictError('An organisation with this name already exists');
+      throw new ConflictError('A school with this name already exists');
     }
     throw err;
   }
@@ -96,7 +96,7 @@ export async function joinOrganisation(
   organisationId: string,
 ): Promise<OrganisationMembershipDto> {
   const organisation = await prisma.organisation.findUnique({ where: { id: organisationId } });
-  if (!organisation) throw new NotFoundError('Organisation not found');
+  if (!organisation) throw new NotFoundError('School not found');
 
   let membership;
   try {
@@ -105,7 +105,7 @@ export async function joinOrganisation(
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-      throw new ConflictError('You are already a member of this organisation');
+      throw new ConflictError('You are already a member of this school');
     }
     throw err;
   }
@@ -136,7 +136,7 @@ export async function assignStudentToOrganisation(
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-      throw new ConflictError('Student is already assigned to this organisation');
+      throw new ConflictError('Student is already assigned to this school');
     }
     throw err;
   }

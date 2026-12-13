@@ -29,7 +29,7 @@ function CreateBatchModal({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     setError('');
     if (!name.trim()) { setError('Batch name is required'); return; }
-    if (!organisationId) { setError('Select an organisation'); return; }
+    if (!organisationId) { setError('Select a school'); return; }
     mutation.mutate();
   };
 
@@ -49,7 +49,7 @@ function CreateBatchModal({ onClose }: { onClose: () => void }) {
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Organisation</label>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">School</label>
             <select
               value={organisationId}
               onChange={(e) => setOrganisationId(e.target.value)}
@@ -57,7 +57,7 @@ function CreateBatchModal({ onClose }: { onClose: () => void }) {
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none ring-brand-500 focus:ring-2 focus:border-transparent dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             >
               <option value="">
-                {loadingOrgs ? 'Loading organisations…' : 'Select organisation'}
+                {loadingOrgs ? 'Loading schools…' : 'Select school'}
               </option>
               {organisations.map((org) => (
                 <option key={org.organisationId} value={org.organisationId}>
@@ -67,7 +67,7 @@ function CreateBatchModal({ onClose }: { onClose: () => void }) {
             </select>
             {!loadingOrgs && organisations.length === 0 && (
               <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-500">
-                You are not a member of any organisation yet.
+                You are not a member of any school yet.
               </p>
             )}
             {error && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{error}</p>}

@@ -86,13 +86,13 @@ export default function TeacherProfilePage() {
       </div>
 
       <div className="mt-6 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
-        <h2 className="mb-1 text-base font-semibold text-slate-900 dark:text-white">Organisations</h2>
+        <h2 className="mb-1 text-base font-semibold text-slate-900 dark:text-white">Schools</h2>
         <p className="mb-3 text-xs text-slate-400 dark:text-slate-500">
-          Organisations you belong to. Manage assignments from the Organisation page.
+          Schools you belong to. Manage assignments from the School page.
         </p>
         {organisations.length === 0 ? (
           <p className="py-4 text-center text-sm text-slate-400 dark:text-slate-500">
-            You are not a member of any organisation yet.
+            You are not a member of any school yet.
           </p>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-700">

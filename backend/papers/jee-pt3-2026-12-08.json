@@ -1,0 +1,193 @@
+{
+  "name": "JEE PT-3 · Chemistry · 8 Dec 2026",
+  "subject": "Chemistry",
+  "questions": [
+    {
+      "number": 1,
+      "type": "SINGLE_CHOICE",
+      "text": "2 mol of an ideal gas at 27 °C expands isothermally and reversibly from 2 L to 20 L. The work done on the gas is about:",
+      "options": ["−5.74 kJ", "+11.49 kJ", "−22.98 kJ", "−11.49 kJ"],
+      "answer": 4
+    },
+    {
+      "number": 2,
+      "type": "SINGLE_CHOICE",
+      "text": "For the combustion of liquid benzene at 298 K, C₆H₆(l) + 15/2 O₂(g) → 6CO₂(g) + 3H₂O(l), the value of (ΔH − ΔU) is about:",
+      "options": ["−3.72 kJ mol⁻¹", "+3.72 kJ mol⁻¹", "−7.43 kJ mol⁻¹", "zero"],
+      "answer": 1
+    },
+    {
+      "number": 3,
+      "type": "SINGLE_CHOICE",
+      "text": "Given below are two statements:\nStatement I: For a spontaneous process, the total entropy change of the system and surroundings is positive.\nStatement II: For a reversible process taking place in an isolated system, ΔS = 0.\nIn the light of the above statements, choose the correct answer.",
+      "options": [
+        "Both Statement I and Statement II are correct",
+        "Both Statement I and Statement II are incorrect",
+        "Statement I is correct but Statement II is incorrect",
+        "Statement I is incorrect but Statement II is correct"
+      ],
+      "answer": 1
+    },
+    {
+      "number": 4,
+      "type": "SINGLE_CHOICE",
+      "text": "For the reaction N₂(g) + 3H₂(g) ⇌ 2NH₃(g), the correct relation between Kp and Kc is:",
+      "options": ["Kp = Kc(RT)²", "Kp = Kc(RT)⁻²", "Kp = Kc", "Kp = Kc(RT)⁻¹"],
+      "answer": 2
+    },
+    {
+      "number": 5,
+      "type": "SINGLE_CHOICE",
+      "text": "For N₂(g) + 3H₂(g) ⇌ 2NH₃(g), ΔH = −92 kJ. The yield of NH₃ at equilibrium increases with:",
+      "options": [
+        "Low pressure and high temperature",
+        "High pressure and high temperature",
+        "High pressure and low temperature",
+        "Low pressure and low temperature"
+      ],
+      "answer": 3
+    },
+    {
+      "number": 6,
+      "type": "SINGLE_CHOICE",
+      "text": "PCl₅(g) ⇌ PCl₃(g) + Cl₂(g). If α is the degree of dissociation and P is the total equilibrium pressure, Kp is:",
+      "options": ["α²P/(1 − α²)", "α²P/(1 − α)", "αP/(1 − α²)", "α²P²/(1 − α²)"],
+      "answer": 1
+    },
+    {
+      "number": 7,
+      "type": "SINGLE_CHOICE",
+      "text": "The pH of a 1.0 × 10⁻⁸ M HCl solution at 298 K is closest to:",
+      "options": ["8.00", "7.00", "6.98", "6.00"],
+      "answer": 3
+    },
+    {
+      "number": 8,
+      "type": "SINGLE_CHOICE",
+      "text": "A buffer is prepared by mixing equal volumes of 0.2 M CH₃COOH and 0.1 M CH₃COONa (pKa = 4.74). The pH of the buffer is:",
+      "options": ["4.44", "4.74", "5.04", "4.04"],
+      "answer": 1
+    },
+    {
+      "number": 9,
+      "type": "SINGLE_CHOICE",
+      "text": "The solubility product of Ag₂CrO₄ in terms of its molar solubility s is:",
+      "options": ["s²", "2s³", "27s⁴", "4s³"],
+      "answer": 4
+    },
+    {
+      "number": 10,
+      "type": "SINGLE_CHOICE",
+      "text": "The solubility of AgCl (Ksp = 1.8 × 10⁻¹⁰) in 0.1 M NaCl solution is:",
+      "options": ["1.34 × 10⁻⁵ M", "1.8 × 10⁻⁹ M", "1.8 × 10⁻¹¹ M", "1.8 × 10⁻¹⁰ M"],
+      "answer": 2
+    },
+    {
+      "number": 11,
+      "type": "SINGLE_CHOICE",
+      "text": "The pH of a 0.1 M CH₃COONa solution (Ka of CH₃COOH = 1.8 × 10⁻⁵) is about:",
+      "options": ["5.13", "7.00", "8.87", "9.74"],
+      "answer": 3
+    },
+    {
+      "number": 12,
+      "image": true
+    },
+    {
+      "number": 13,
+      "type": "SINGLE_CHOICE",
+      "text": "For a reaction at 300 K, K = 10. The standard Gibbs energy change is about:",
+      "options": ["+5.74 kJ mol⁻¹", "−5.74 kJ mol⁻¹", "−2.49 kJ mol⁻¹", "−57.4 kJ mol⁻¹"],
+      "answer": 2
+    },
+    {
+      "number": 14,
+      "type": "SINGLE_CHOICE",
+      "text": "The conjugate base of H₂PO₄⁻ is:",
+      "options": ["H₃PO₄", "PO₄³⁻", "HPO₄²⁻", "H₂PO₄²⁻"],
+      "answer": 3
+    },
+    {
+      "number": 15,
+      "type": "SINGLE_CHOICE",
+      "text": "Given below are two statements:\nStatement I: The pH of pure water decreases on heating.\nStatement II: Pure water becomes acidic on heating.\nIn the light of the above statements, choose the correct answer.",
+      "options": [
+        "Both Statement I and Statement II are correct",
+        "Both Statement I and Statement II are incorrect",
+        "Statement I is correct but Statement II is incorrect",
+        "Statement I is incorrect but Statement II is correct"
+      ],
+      "answer": 3
+    },
+    {
+      "number": 16,
+      "type": "SINGLE_CHOICE",
+      "text": "Addition of a catalyst to a system at equilibrium:",
+      "options": [
+        "Increases the equilibrium constant",
+        "Shifts the equilibrium to the product side",
+        "Decreases ΔH of the reaction",
+        "Does not change the equilibrium constant but helps attain equilibrium faster"
+      ],
+      "answer": 4
+    },
+    {
+      "number": 17,
+      "type": "SINGLE_CHOICE",
+      "text": "The enthalpy of atomisation of CH₄(g) is 1664 kJ mol⁻¹. The average C–H bond enthalpy is:",
+      "options": ["416 kJ mol⁻¹", "832 kJ mol⁻¹", "1664 kJ mol⁻¹", "208 kJ mol⁻¹"],
+      "answer": 1
+    },
+    {
+      "number": 18,
+      "type": "SINGLE_CHOICE",
+      "text": "For a reaction, ΔH = −100 kJ mol⁻¹ and ΔS = −200 J K⁻¹ mol⁻¹. The reaction is spontaneous:",
+      "options": ["At all temperatures", "Above 500 K", "Below 500 K", "At no temperature"],
+      "answer": 3
+    },
+    {
+      "number": 19,
+      "type": "SINGLE_CHOICE",
+      "text": "The equilibrium constant for A ⇌ B is 4. The equilibrium constant for 2B ⇌ 2A is:",
+      "options": ["16", "1/16", "1/4", "1/8"],
+      "answer": 2
+    },
+    {
+      "number": 20,
+      "type": "SINGLE_CHOICE",
+      "text": "Which indicator is most suitable for the titration of acetic acid with sodium hydroxide?",
+      "options": ["Methyl orange", "Methyl red", "Litmus", "Phenolphthalein"],
+      "answer": 4
+    },
+    {
+      "number": 21,
+      "type": "INTEGER",
+      "text": "The pH of a 0.005 M Ba(OH)₂ solution (complete dissociation) at 298 K is ______.",
+      "answer": 12
+    },
+    {
+      "number": 22,
+      "type": "INTEGER",
+      "text": "The enthalpy of vaporisation of water at 373 K is 40.7 kJ mol⁻¹. The entropy of vaporisation (in J K⁻¹ mol⁻¹, nearest integer) is ______.",
+      "answer": 109
+    },
+    {
+      "number": 23,
+      "type": "INTEGER",
+      "text": "For A(g) ⇌ 2B(g), the equilibrium partial pressures are pA = 2 atm and pB = 4 atm. The value of Kp (in atm) is ______.",
+      "answer": 8
+    },
+    {
+      "number": 24,
+      "type": "INTEGER",
+      "text": "The solubility product of a sparingly soluble salt AB₂ is 3.2 × 10⁻¹¹. Its solubility in pure water is x × 10⁻⁴ mol L⁻¹. The value of x is ______.",
+      "answer": 2
+    },
+    {
+      "number": 25,
+      "type": "INTEGER",
+      "text": "2 mol of an ideal gas (Cv = 1.5R) is heated from 300 K to 310 K at constant volume. The heat absorbed (in J) is ______. (Take R = 8.3 J K⁻¹ mol⁻¹)",
+      "answer": 249
+    }
+  ]
+}

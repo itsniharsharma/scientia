@@ -51,13 +51,13 @@ const teacherSchema = z.object({
   email: emailSchema,
   username: usernameSchema,
   password: passwordSchema,
-  organisationId: z.string().min(1, 'Select an organisation'),
+  organisationId: z.string().min(1, 'Select a school'),
 });
 
 type TeacherFormData = z.infer<typeof teacherSchema>;
 
 const organisationSchema = z.object({
-  name: z.string().trim().min(2, 'Organisation name must be at least 2 characters').max(100),
+  name: z.string().trim().min(2, 'School name must be at least 2 characters').max(100),
 });
 
 type OrganisationFormData = z.infer<typeof organisationSchema>;
@@ -156,8 +156,8 @@ function RoleSelector({ onSelect }: { onSelect: (role: Role) => void }) {
         />
         <RoleCard
           icon={<OrganisationIcon />}
-          title="Organisation"
-          description="Register your institution so teachers can join it"
+          title="School"
+          description="Register your school so teachers can join it"
           accent="amber"
           onClick={() => onSelect('ORGANISATION')}
         />
@@ -527,7 +527,7 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
           />
         </FormField>
 
-        <FormField label="Organisation" error={errors.organisationId?.message}>
+        <FormField label="School" error={errors.organisationId?.message}>
           <select
             {...register('organisationId')}
             disabled={loadingOrgs}
@@ -535,7 +535,7 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
             className={inputClass(!!errors.organisationId)}
           >
             <option value="" disabled>
-              {loadingOrgs ? 'Loading organisations…' : 'Select organisation'}
+              {loadingOrgs ? 'Loading schools…' : 'Select school'}
             </option>
             {organisations.map((org) => (
               <option key={org.id} value={org.id}>
@@ -545,7 +545,7 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
           </select>
           {!loadingOrgs && organisations.length === 0 && (
             <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-              No organisations exist yet.{' '}
+              No schools exist yet.{' '}
               <button
                 type="button"
                 onClick={onBack}
@@ -600,7 +600,7 @@ function OrganisationSignupForm({ onBack }: { onBack: () => void }) {
         </div>
         <h1 className="text-xl font-bold text-slate-900 dark:text-white">"{created.name}" is registered</h1>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Teachers can now select {created.name} from the organisation dropdown when they sign up.
+          Teachers can now select {created.name} from the school dropdown when they sign up.
         </p>
         <Link
           to={ROUTES.TEACHER_LOGIN}
@@ -624,10 +624,10 @@ function OrganisationSignupForm({ onBack }: { onBack: () => void }) {
         </button>
         <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
           <OrganisationIcon />
-          Organisation
+          School
         </span>
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Register your organisation
+          Register your school
         </h1>
         <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
           Once registered, your teachers can select it during their own signup.
@@ -641,18 +641,18 @@ function OrganisationSignupForm({ onBack }: { onBack: () => void }) {
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-        <FormField label="Organisation Name" error={errors.name?.message}>
+        <FormField label="School Name" error={errors.name?.message}>
           <input
             {...register('name')}
             type="text"
-            placeholder="Aakash Institute"
+            placeholder="Delhi Public School"
             autoFocus
             className={inputClass(!!errors.name)}
           />
         </FormField>
 
         <Button type="submit" size="lg" loading={isSubmitting} className="w-full mt-2">
-          Register Organisation →
+          Register School →
         </Button>
       </form>
     </div>

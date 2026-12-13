@@ -2,10 +2,10 @@ import { z } from 'zod';
 
 export const registerOrganisationSchema = z.object({
   name: z
-    .string({ required_error: 'Organisation name is required' })
+    .string({ required_error: 'School name is required' })
     .trim()
-    .min(2, 'Organisation name must be at least 2 characters')
-    .max(100, 'Organisation name must be 100 characters or less'),
+    .min(2, 'School name must be at least 2 characters')
+    .max(100, 'School name must be 100 characters or less'),
 });
 
 export type RegisterOrganisationInput = z.infer<typeof registerOrganisationSchema>;

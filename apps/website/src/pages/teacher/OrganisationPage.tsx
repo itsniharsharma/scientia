@@ -77,20 +77,20 @@ export default function OrganisationPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Organisation</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">School</h1>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-          Assign existing students to an organisation you belong to.
+          Assign existing students to a school you belong to.
         </p>
       </div>
 
       {organisations.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-slate-200 py-16 text-center dark:border-slate-700">
-          <p className="text-sm text-slate-500 dark:text-slate-400">You are not a member of any organisation yet.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">You are not a member of any school yet.</p>
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
           <div className="mb-4">
-            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Organisation</label>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">School</label>
             <select
               value={activeOrgId}
               onChange={(e) => setSelectedOrgId(e.target.value)}
@@ -106,12 +106,12 @@ export default function OrganisationPage() {
 
           <h2 className="mb-1 text-base font-semibold text-slate-900 dark:text-white">Assign Student</h2>
           <p className="mb-3 text-xs text-slate-400 dark:text-slate-500">
-            Add an existing student to this organisation by their username.
+            Add an existing student to this school by their username.
           </p>
           <AssignStudentRow organisationId={activeOrgId} />
 
           <h3 className="mt-6 mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-            Students in this organisation
+            Students in this school
           </h3>
           {loadingStudents ? (
             <div className="py-6 text-center text-sm text-slate-400 dark:text-slate-500">Loading…</div>

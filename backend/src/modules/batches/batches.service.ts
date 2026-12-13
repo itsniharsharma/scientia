@@ -155,7 +155,7 @@ export async function addStudentToBatch(
       },
     });
     if (!membership) {
-      throw new UnprocessableError('Student is not part of this organisation');
+      throw new UnprocessableError('Student is not part of this school');
     }
   }
 

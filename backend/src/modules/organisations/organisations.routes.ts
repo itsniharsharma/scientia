@@ -19,7 +19,7 @@ const registerLimiter = withTestBypass(
     max: 5,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { error: 'Too many organisation registrations from this IP, try again later' },
+    message: { error: 'Too many school registrations from this IP, try again later' },
     ...(redisStore && { store: redisStore }),
   }),
 );

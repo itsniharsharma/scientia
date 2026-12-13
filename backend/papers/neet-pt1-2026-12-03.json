@@ -1,0 +1,355 @@
+{
+  "name": "NEET PT-1 · Chemistry · 3 Dec 2026",
+  "subject": "Chemistry",
+  "questions": [
+    {
+      "number": 1,
+      "type": "SINGLE_CHOICE",
+      "text": "Which of the following contains the largest number of atoms?",
+      "options": ["1 g of Au (s)", "1 g of Na (s)", "1 g of Li (s)", "1 g of Cl₂ (g)"],
+      "answer": 3
+    },
+    {
+      "number": 2,
+      "type": "SINGLE_CHOICE",
+      "text": "The number of moles of oxygen in 1 L of air containing 21% oxygen by volume at STP is about:",
+      "options": ["0.186 mol", "0.0094 mol", "2.10 mol", "0.21 mol"],
+      "answer": 2
+    },
+    {
+      "number": 3,
+      "type": "SINGLE_CHOICE",
+      "text": "5.85 g of NaCl is dissolved in water to make 500 mL of solution. The molarity of the solution is:",
+      "options": ["0.1 M", "0.5 M", "1.0 M", "0.2 M"],
+      "answer": 4
+    },
+    {
+      "number": 4,
+      "type": "SINGLE_CHOICE",
+      "text": "What is the mass of the precipitate formed when 50 mL of a 16.9% (w/v) solution of AgNO₃ is mixed with 50 mL of a 5.8% (w/v) NaCl solution? [AIPMT 2015]",
+      "options": ["28 g", "3.5 g", "7 g", "14 g"],
+      "answer": 3
+    },
+    {
+      "number": 5,
+      "type": "SINGLE_CHOICE",
+      "text": "A compound contains 40.0% C, 6.7% H and 53.3% O by mass. Its empirical formula is:",
+      "options": ["CH₂O", "CHO", "CH₂O₂", "C₂H₄O"],
+      "answer": 1
+    },
+    {
+      "number": 6,
+      "type": "SINGLE_CHOICE",
+      "text": "The number of moles of CO₂ produced on complete decomposition of 25 g of CaCO₃ is:",
+      "options": ["0.25", "0.50", "0.10", "1.00"],
+      "answer": 1
+    },
+    {
+      "number": 7,
+      "type": "SINGLE_CHOICE",
+      "text": "Given below are two statements:\nStatement I: The mass of one mole of a substance expressed in grams is called its molar mass.\nStatement II: One mole of any gas occupies 22.4 L at any temperature and pressure.\nIn the light of the above statements, choose the correct answer.",
+      "options": [
+        "Both Statement I and Statement II are correct",
+        "Both Statement I and Statement II are incorrect",
+        "Statement I is correct but Statement II is incorrect",
+        "Statement I is incorrect but Statement II is correct"
+      ],
+      "answer": 3
+    },
+    {
+      "number": 8,
+      "type": "SINGLE_CHOICE",
+      "text": "The number of electrons present in 1.6 g of methane is:",
+      "options": ["6.022 × 10²²", "1.6 × 10²³", "3.011 × 10²³", "6.022 × 10²³"],
+      "answer": 4
+    },
+    {
+      "number": 9,
+      "type": "SINGLE_CHOICE",
+      "text": "28 g of N₂ reacts with 3 g of H₂ to form NH₃. The mass of NH₃ formed is:",
+      "options": ["34 g", "31 g", "6 g", "17 g"],
+      "answer": 4
+    },
+    {
+      "number": 10,
+      "type": "SINGLE_CHOICE",
+      "text": "36 g of glucose (C₆H₁₂O₆) is dissolved in 500 g of water. The molality of the solution is:",
+      "options": ["0.2 m", "0.4 m", "0.72 m", "0.04 m"],
+      "answer": 2
+    },
+    {
+      "number": 11,
+      "type": "SINGLE_CHOICE",
+      "text": "Given below are two statements: one is labelled as Assertion (A) and the other as Reason (R).\nAssertion (A): The molarity of a solution changes with temperature.\nReason (R): The volume of a solution changes with temperature.\nChoose the correct answer.",
+      "options": [
+        "Both A and R are true and R is the correct explanation of A",
+        "Both A and R are true but R is NOT the correct explanation of A",
+        "A is true but R is false",
+        "A is false but R is true"
+      ],
+      "answer": 1
+    },
+    {
+      "number": 12,
+      "type": "SINGLE_CHOICE",
+      "text": "The percentage of water of crystallisation in CuSO₄·5H₂O (M = 249.5 g mol⁻¹) is about:",
+      "options": ["18%", "64%", "36%", "25%"],
+      "answer": 3
+    },
+    {
+      "number": 13,
+      "type": "SINGLE_CHOICE",
+      "text": "The number of significant figures in 0.00250 is:",
+      "options": ["2", "3", "5", "6"],
+      "answer": 2
+    },
+    {
+      "number": 14,
+      "type": "SINGLE_CHOICE",
+      "text": "A gas has a density of 1.25 g L⁻¹ at STP. Its molar mass is:",
+      "options": ["14 g mol⁻¹", "44 g mol⁻¹", "32 g mol⁻¹", "28 g mol⁻¹"],
+      "answer": 4
+    },
+    {
+      "number": 15,
+      "type": "SINGLE_CHOICE",
+      "text": "The mass of oxygen present in 50 g of CaCO₃ is:",
+      "options": ["16 g", "24 g", "48 g", "12 g"],
+      "answer": 2
+    },
+    {
+      "number": 16,
+      "type": "SINGLE_CHOICE",
+      "text": "The number of protons, neutrons and electrons in ¹⁷⁵₇₁Lu, respectively, are: [NEET 2020]",
+      "options": ["175, 104 and 71", "71, 104 and 71", "104, 71 and 71", "71, 71 and 104"],
+      "answer": 2
+    },
+    {
+      "number": 17,
+      "type": "SINGLE_CHOICE",
+      "text": "Which of the following series of transitions in the spectrum of the hydrogen atom falls in the visible region? [NEET 2019]",
+      "options": ["Lyman series", "Balmer series", "Paschen series", "Brackett series"],
+      "answer": 2
+    },
+    {
+      "number": 18,
+      "type": "SINGLE_CHOICE",
+      "text": "Which of the following sets of quantum numbers is NOT possible?",
+      "options": [
+        "n = 3, l = 2, mₗ = −2, mₛ = +½",
+        "n = 2, l = 1, mₗ = 0, mₛ = −½",
+        "n = 3, l = 3, mₗ = +1, mₛ = +½",
+        "n = 4, l = 0, mₗ = 0, mₛ = −½"
+      ],
+      "answer": 3
+    },
+    {
+      "number": 19,
+      "type": "SINGLE_CHOICE",
+      "text": "The energy of an electron in the second Bohr orbit of the hydrogen atom is:",
+      "options": ["−13.6 eV", "−6.8 eV", "−1.51 eV", "−3.4 eV"],
+      "answer": 4
+    },
+    {
+      "number": 20,
+      "type": "SINGLE_CHOICE",
+      "text": "The wavelength of a photon of energy 3.0 × 10⁻¹⁹ J is about:",
+      "options": ["663 nm", "331 nm", "450 nm", "1326 nm"],
+      "answer": 1
+    },
+    {
+      "number": 21,
+      "image": true
+    },
+    {
+      "number": 22,
+      "type": "SINGLE_CHOICE",
+      "text": "The number of radial and angular nodes in a 3p orbital, respectively, are:",
+      "options": ["1 and 1", "2 and 1", "0 and 1", "1 and 2"],
+      "answer": 1
+    },
+    {
+      "number": 23,
+      "type": "SINGLE_CHOICE",
+      "text": "Given below are two statements:\nStatement I: The ground-state electronic configuration of Cu (Z = 29) is [Ar] 3d¹⁰ 4s¹.\nStatement II: Zn²⁺ ion has two unpaired electrons.\nIn the light of the above statements, choose the correct answer.",
+      "options": [
+        "Both Statement I and Statement II are correct",
+        "Both Statement I and Statement II are incorrect",
+        "Statement I is correct but Statement II is incorrect",
+        "Statement I is incorrect but Statement II is correct"
+      ],
+      "answer": 3
+    },
+    {
+      "number": 24,
+      "type": "SINGLE_CHOICE",
+      "text": "Given below are two statements: one is labelled as Assertion (A) and the other as Reason (R).\nAssertion (A): The 4s orbital is filled before the 3d orbital.\nReason (R): The (n + l) value of 4s is lower than that of 3d.\nChoose the correct answer.",
+      "options": [
+        "Both A and R are true and R is the correct explanation of A",
+        "Both A and R are true but R is NOT the correct explanation of A",
+        "A is true but R is false",
+        "A is false but R is true"
+      ],
+      "answer": 1
+    },
+    {
+      "number": 25,
+      "type": "SINGLE_CHOICE",
+      "text": "The ratio of the energies of photons of wavelengths 300 nm and 600 nm is:",
+      "options": ["1 : 2", "1 : 4", "4 : 1", "2 : 1"],
+      "answer": 4
+    },
+    {
+      "number": 26,
+      "type": "SINGLE_CHOICE",
+      "text": "The de Broglie wavelength of an electron moving with a velocity of 1.0 × 10⁶ m s⁻¹ is about:",
+      "options": ["0.73 Å", "73 Å", "7.3 Å", "7.3 nm"],
+      "answer": 3
+    },
+    {
+      "number": 27,
+      "type": "SINGLE_CHOICE",
+      "text": "The maximum number of electrons in a subshell with l = 3 is:",
+      "options": ["6", "10", "7", "14"],
+      "answer": 4
+    },
+    {
+      "number": 28,
+      "type": "SINGLE_CHOICE",
+      "text": "Which of the following sets of species is isoelectronic?",
+      "options": ["N³⁻, O²⁻, F⁻, Na⁺", "Na⁺, K⁺, Mg²⁺, Ca²⁺", "F⁻, Cl⁻, Br⁻, I⁻", "Li⁺, Na⁺, K⁺, Rb⁺"],
+      "answer": 1
+    },
+    {
+      "number": 29,
+      "type": "SINGLE_CHOICE",
+      "text": "The orbital angular momentum of an electron is √(l(l + 1)) h/2π. For an s-electron, its value is:",
+      "options": ["h/2π", "zero", "√2 h/2π", "h/π"],
+      "answer": 2
+    },
+    {
+      "number": 30,
+      "type": "SINGLE_CHOICE",
+      "text": "The radius of the first Bohr orbit of the hydrogen atom is 0.529 Å. The radius of the first Bohr orbit of Li²⁺ is:",
+      "options": ["1.587 Å", "0.529 Å", "0.265 Å", "0.176 Å"],
+      "answer": 4
+    },
+    {
+      "number": 31,
+      "type": "SINGLE_CHOICE",
+      "text": "The correct order of first ionisation enthalpy is:",
+      "options": ["B < C < N < O", "B < C < O < N", "C < B < O < N", "O < N < C < B"],
+      "answer": 2
+    },
+    {
+      "number": 32,
+      "type": "SINGLE_CHOICE",
+      "text": "Which of the following elements has the most negative electron gain enthalpy?",
+      "options": ["F", "O", "Cl", "S"],
+      "answer": 3
+    },
+    {
+      "number": 33,
+      "type": "SINGLE_CHOICE",
+      "text": "The correct order of atomic radii is:",
+      "options": ["Na > Mg > Al > Si", "Si > Al > Mg > Na", "Mg > Na > Al > Si", "Al > Si > Mg > Na"],
+      "answer": 1
+    },
+    {
+      "number": 34,
+      "type": "SINGLE_CHOICE",
+      "text": "Given below are two statements: one is labelled as Assertion (A) and the other as Reason (R).\nAssertion (A): The first ionisation enthalpy of nitrogen is higher than that of oxygen.\nReason (R): Nitrogen has a stable half-filled 2p³ configuration.\nChoose the correct answer.",
+      "options": [
+        "Both A and R are true and R is the correct explanation of A",
+        "Both A and R are true but R is NOT the correct explanation of A",
+        "A is true but R is false",
+        "A is false but R is true"
+      ],
+      "answer": 1
+    },
+    {
+      "number": 35,
+      "type": "SINGLE_CHOICE",
+      "text": "The correct order of ionic radii is:",
+      "options": [
+        "Mg²⁺ > Na⁺ > F⁻ > O²⁻ > N³⁻",
+        "N³⁻ > O²⁻ > F⁻ > Na⁺ > Mg²⁺",
+        "F⁻ > O²⁻ > N³⁻ > Na⁺ > Mg²⁺",
+        "Na⁺ > Mg²⁺ > N³⁻ > O²⁻ > F⁻"
+      ],
+      "answer": 2
+    },
+    {
+      "number": 36,
+      "type": "SINGLE_CHOICE",
+      "text": "According to the IUPAC nomenclature for new elements, the element with atomic number 120 is named:",
+      "options": ["Unbiunium", "Ununnilium", "Unbinilium", "Binilnilium"],
+      "answer": 3
+    },
+    {
+      "number": 37,
+      "type": "SINGLE_CHOICE",
+      "text": "An element with the outer electronic configuration [Ar] 3d¹⁰ 4s² 4p³ belongs to:",
+      "options": ["Period 4, group 15", "Period 4, group 5", "Period 3, group 15", "Period 4, group 13"],
+      "answer": 1
+    },
+    {
+      "number": 38,
+      "type": "SINGLE_CHOICE",
+      "text": "Given below are two statements:\nStatement I: Electronegativity of elements generally increases across a period from left to right.\nStatement II: Metallic character of elements increases across a period from left to right.\nIn the light of the above statements, choose the correct answer.",
+      "options": [
+        "Both Statement I and Statement II are correct",
+        "Both Statement I and Statement II are incorrect",
+        "Statement I is correct but Statement II is incorrect",
+        "Statement I is incorrect but Statement II is correct"
+      ],
+      "answer": 3
+    },
+    {
+      "number": 39,
+      "type": "SINGLE_CHOICE",
+      "text": "Which pair of elements shows a diagonal relationship?",
+      "options": ["Li and Na", "Be and Mg", "Li and Mg", "B and Al"],
+      "answer": 3
+    },
+    {
+      "number": 40,
+      "type": "SINGLE_CHOICE",
+      "text": "Which of the following oxides is amphoteric?",
+      "options": ["Na₂O", "MgO", "SiO₂", "Al₂O₃"],
+      "answer": 4
+    },
+    {
+      "number": 41,
+      "type": "SINGLE_CHOICE",
+      "text": "Which of the following elements has the highest second ionisation enthalpy?",
+      "options": ["Mg", "Na", "Al", "Si"],
+      "answer": 2
+    },
+    {
+      "number": 42,
+      "image": true
+    },
+    {
+      "number": 43,
+      "type": "SINGLE_CHOICE",
+      "text": "Consider the following statements:\n(A) Lanthanoids are placed in the f-block of period 6.\n(B) Noble gases have zero electron gain enthalpy.\n(C) Atomic radius decreases down a group.\n(D) s-block elements are good reducing agents.\nThe correct statements are:",
+      "options": ["(A) and (B) only", "(B) and (C) only", "(C) and (D) only", "(A) and (D) only"],
+      "answer": 4
+    },
+    {
+      "number": 44,
+      "type": "SINGLE_CHOICE",
+      "text": "The element with atomic number 35 belongs to:",
+      "options": ["s-block", "d-block", "f-block", "p-block"],
+      "answer": 4
+    },
+    {
+      "number": 45,
+      "type": "SINGLE_CHOICE",
+      "text": "Which of the following is the correct order of electronegativity?",
+      "options": ["F > N > O > C", "F > O > N > C", "O > F > N > C", "C > N > O > F"],
+      "answer": 2
+    }
+  ]
+}

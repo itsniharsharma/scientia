@@ -61,7 +61,7 @@ export const registerTeacherSchema = z.object({
   email: emailSchema,
   username: usernameSchema,
   password: passwordSchema,
-  organisationId: z.string({ required_error: 'Organisation is required' }).trim().min(1, 'Organisation is required'),
+  organisationId: z.string({ required_error: 'School is required' }).trim().min(1, 'School is required'),
 });
 
 export type RegisterTeacherInput = z.infer<typeof registerTeacherSchema>;

@@ -59,16 +59,36 @@ async function requireAttemptOwner(attemptId: string, studentId: string) {
   return attempt;
 }
 
-// Scores all responses and marks the attempt EXPIRED (time ran out, distinct from SUBMITTED).
-// Called server-side when a student reconnects after the test window has closed.
-async function expireAttempt(attemptId: string): Promise<AttemptRecord> {
+// Scores every response of an attempt and closes it as SUBMITTED (student
+// pressed Submit / client timer fired) or EXPIRED (time ran out and the
+// server closed it). Returns null if the attempt was no longer IN_PROGRESS —
+// i.e. a concurrent request already finalized it.
+//
+// The DB work is a fixed four statements whatever the question count. It
+// used to be one UPDATE per response inside an interactive transaction:
+// those all run one after another on the transaction's single connection, so
+// a 180-question NEET paper meant 180 sequential round trips from Render to
+// the Supabase pooler. That blew through Prisma's 5 s interactive-transaction
+// timeout ("Transaction already closed"), rolled everything back, and every
+// student's Submit returned 500 — and the same code ran on auto-expiry, so
+// the attempts could never be closed at all.
+export async function finalizeAttempt(
+  attemptId: string,
+  status: 'SUBMITTED' | 'EXPIRED',
+  submittedAt: Date = new Date(),
+): Promise<AttemptRecord | null> {
   const responses = await prisma.response.findMany({
     where: { attemptId },
-    include: { testQuestion: true },
+    select: {
+      id: true,
+      selectedAnswerJson: true,
+      testQuestion: { select: { questionType: true, correctAnswerJson: true } },
+    },
   });
 
   let totalScore = 0, correctCount = 0, wrongCount = 0, unattemptedCount = 0;
-  const scored = responses.map((r) => {
+  const correctIds: string[] = [];
+  for (const r of responses) {
     const { isCorrect, points } = scoreResponse(
       r.testQuestion.questionType as 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'INTEGER',
       r.selectedAnswerJson as SelectedAnswer | null,
@@ -76,23 +96,58 @@ async function expireAttempt(attemptId: string): Promise<AttemptRecord> {
     );
     totalScore += points;
     if (isCorrect === null) unattemptedCount++;
-    else if (isCorrect) correctCount++;
+    else if (isCorrect) { correctCount++; correctIds.push(r.id); }
     else wrongCount++;
-    return { id: r.id, isCorrect };
-  });
+  }
 
-  const now = new Date();
-  return prisma.$transaction(async (tx) => {
-    await Promise.all(
-      scored.map(({ id, isCorrect }) =>
-        tx.response.update({ where: { id }, data: { isCorrect: isCorrect ?? false } }),
-      ),
-    );
-    return tx.attempt.update({
-      where: { id: attemptId },
-      data: { status: 'EXPIRED', submittedAt: now, score: totalScore, correctCount, wrongCount, unattemptedCount },
-    });
+  return prisma.$transaction(
+    async (tx) => {
+      // Guarded on status so two racing finalizers (double-tap, or Submit
+      // landing just as the window closes) can't both score the attempt.
+      const closed = await tx.attempt.updateMany({
+        where: { id: attemptId, status: 'IN_PROGRESS' },
+        data: { status, submittedAt, score: totalScore, correctCount, wrongCount, unattemptedCount },
+      });
+      if (closed.count === 0) return null;
+
+      // Unattempted responses are stored as isCorrect=false, as before.
+      await tx.response.updateMany({ where: { attemptId }, data: { isCorrect: false } });
+      if (correctIds.length > 0) {
+        await tx.response.updateMany({ where: { id: { in: correctIds } }, data: { isCorrect: true } });
+      }
+      return tx.attempt.findUniqueOrThrow({ where: { id: attemptId } });
+    },
+    // A handful of statements; generous limits so a slow pooler or a burst
+    // of simultaneous submits at the bell queues instead of failing.
+    { maxWait: 15_000, timeout: 20_000 },
+  );
+}
+
+// Closes, as EXPIRED, every attempt of a test still IN_PROGRESS after its
+// window has ended. Without this an attempt whose student never came back
+// stays open forever and never reaches analytics. Returns how many closed.
+export async function expireOverdueAttempts(testId: string): Promise<number> {
+  const test = await prisma.test.findUnique({
+    where: { id: testId },
+    select: { scheduledAt: true, durationMinutes: true },
   });
+  if (!test?.scheduledAt) return 0;
+  const endMs = test.scheduledAt.getTime() + test.durationMinutes * 60 * 1000;
+  if (Date.now() < endMs) return 0;
+
+  const open = await prisma.attempt.findMany({
+    where: { testId, status: 'IN_PROGRESS' },
+    select: { id: true, studentId: true },
+  });
+  let closed = 0;
+  for (const a of open) {
+    if (await finalizeAttempt(a.id, 'EXPIRED')) {
+      closed++;
+      await invalidate(CACHE_KEYS.studentDashboard(a.studentId));
+    }
+  }
+  if (closed > 0) await invalidate(CACHE_KEYS.analytics(testId));
+  return closed;
 }
 
 // ─── Service Functions ────────────────────────────────────────────────────────
@@ -182,7 +237,9 @@ export async function getAttempt(
   if (attempt.status === 'IN_PROGRESS' && test?.scheduledAt) {
     const endMs = test.scheduledAt.getTime() + test.durationMinutes * 60 * 1000;
     if (Date.now() >= endMs) {
-      const expired = await expireAttempt(attemptId);
+      const expired =
+        (await finalizeAttempt(attemptId, 'EXPIRED')) ??
+        (await prisma.attempt.findUniqueOrThrow({ where: { id: attemptId } }));
       await invalidate(
         CACHE_KEYS.analytics(attempt.testId),
         CACHE_KEYS.studentDashboard(studentId),
@@ -250,41 +307,10 @@ export async function submitAttempt(
     throw new UnprocessableError('This attempt has already been submitted');
   }
 
-  // Load all responses + their TestQuestion (for correct answers)
-  const responses = await prisma.response.findMany({
-    where: { attemptId },
-    include: {
-      testQuestion: true,
-    },
-  });
-
-  // Single-pass scoring: score each response once, derive both per-response isCorrect and aggregate totals
-  let totalScore = 0, correctCount = 0, wrongCount = 0, unattemptedCount = 0;
-  const scoredResponses = responses.map((r) => {
-    const { isCorrect, points } = scoreResponse(
-      r.testQuestion.questionType as 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'INTEGER',
-      r.selectedAnswerJson as SelectedAnswer | null,
-      r.testQuestion.correctAnswerJson as unknown as CorrectAnswerSnapshot,
-    );
-    totalScore += points;
-    if (isCorrect === null) unattemptedCount++;
-    else if (isCorrect) correctCount++;
-    else wrongCount++;
-    return { id: r.id, isCorrect };
-  });
-
-  const now = new Date();
-  const finalAttempt = await prisma.$transaction(async (tx) => {
-    await Promise.all(
-      scoredResponses.map(({ id, isCorrect }) =>
-        tx.response.update({ where: { id }, data: { isCorrect: isCorrect ?? false } }),
-      ),
-    );
-    return tx.attempt.update({
-      where: { id: attemptId },
-      data: { status: 'SUBMITTED', submittedAt: now, score: totalScore, correctCount, wrongCount, unattemptedCount },
-    });
-  });
+  const finalAttempt = await finalizeAttempt(attemptId, 'SUBMITTED');
+  if (!finalAttempt) {
+    throw new UnprocessableError('This attempt has already been submitted');
+  }
 
   // Invalidate after DB write succeeds — never before
   await invalidate(
@@ -487,7 +513,7 @@ export async function getStudentDashboard(studentId: string) {
           take: 5,
         }),
         prisma.attempt.aggregate({
-          where: { studentId, status: 'SUBMITTED' },
+          where: { studentId, status: { in: ['SUBMITTED', 'EXPIRED'] } },
           _count: { id: true },
           _avg: { score: true },
         }),

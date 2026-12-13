@@ -7,9 +7,9 @@ export const createBatchSchema = z.object({
     .min(1, 'Batch name is required')
     .max(100, 'Batch name must be 100 characters or less'),
   organisationId: z
-    .string({ required_error: 'Organisation is required' })
+    .string({ required_error: 'School is required' })
     .trim()
-    .min(1, 'Organisation is required'),
+    .min(1, 'School is required'),
 });
 
 export type CreateBatchInput = z.infer<typeof createBatchSchema>;

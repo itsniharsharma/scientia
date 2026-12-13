@@ -78,13 +78,13 @@ export default function StudentProfilePage() {
       </div>
 
       <div className="mt-6 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
-        <h2 className="mb-1 text-base font-semibold text-slate-900 dark:text-white">Enrolled Organisations</h2>
+        <h2 className="mb-1 text-base font-semibold text-slate-900 dark:text-white">Enrolled Schools</h2>
         <p className="mb-3 text-xs text-slate-400 dark:text-slate-500">
-          Assigned by your teacher. Contact them to change your organisation.
+          Assigned by your teacher. Contact them to change your school.
         </p>
         {organisations.length === 0 ? (
           <p className="py-4 text-center text-sm text-slate-400 dark:text-slate-500">
-            You are not part of any organisation yet.
+            You are not part of any school yet.
           </p>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-700">

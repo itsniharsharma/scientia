@@ -4,6 +4,7 @@ import { getCached, invalidate, CACHE_KEYS, TTL } from '../../shared/cache';
 import { generateAndPersistTest } from './generation/generation.service';
 import { resolveTestStatus } from './tests.utils';
 import { summarizeIntegrity } from '../attempts/integrity.summary';
+import { expireOverdueAttempts } from '../attempts/attempts.service';
 import type {
   GenerateTestInput,
   UpdateTestInput,
@@ -404,13 +405,18 @@ export async function getTestAnalytics(testId: string, teacherId: string) {
   if (!test) throw new NotFoundError('Test not found');
   if (test.teacherId !== teacherId) throw new ForbiddenError('You do not own this test');
 
+  // Close attempts left open past the window (student never came back) so
+  // they are scored and counted. Invalidates the cache below if any closed.
+  await expireOverdueAttempts(testId);
+
   // Only the expensive attempt aggregation is cached.
   const aggregation = await getCached(
     CACHE_KEYS.analytics(testId),
     TTL.ANALYTICS,
     async () => {
       const attempts = await prisma.attempt.findMany({
-        where: { testId, status: 'SUBMITTED' },
+        // EXPIRED = time ran out; still a scored attempt that belongs in the results.
+        where: { testId, status: { in: ['SUBMITTED', 'EXPIRED'] } },
         include: {
           student: { select: { username: true } },
           integrityEvents: { select: { episodeId: true, type: true, occurredAt: true } },

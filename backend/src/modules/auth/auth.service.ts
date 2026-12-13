@@ -139,7 +139,7 @@ export async function registerTeacher(
     where: { id: data.organisationId },
   });
   if (!organisation) {
-    throw new NotFoundError('Organisation not found');
+    throw new NotFoundError('School not found');
   }
 
   const [usernameConflict, fieldConflict] = await Promise.all([
