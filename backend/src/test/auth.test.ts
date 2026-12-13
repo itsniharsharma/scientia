@@ -237,6 +237,7 @@ describe('registerTeacher', () => {
       id: 'org-1',
       name: 'Aakash',
       normalizedName: 'aakash',
+      slug: 'aakash',
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -253,11 +254,38 @@ describe('registerTeacher', () => {
     });
   });
 
+  it('stores the login ID as <handle>@<school slug> and links the teacher to that school', async () => {
+    (prisma.organisation.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 'org-1',
+      name: 'Aakash',
+      normalizedName: 'aakash',
+      slug: 'aakash',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    (prisma.username.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    (prisma.teacher.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    (mockTx.teacher.create as ReturnType<typeof vi.fn>).mockResolvedValue(mockTeacher);
+
+    await registerTeacher({ ...validInput, username: 'RajTeacher' });
+
+    expect(prisma.username.findUnique).toHaveBeenCalledWith({ where: { username: 'rajteacher@aakash' } });
+    expect(mockTx.teacher.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ username: 'rajteacher@aakash', schoolSlug: 'aakash' }),
+      }),
+    );
+    expect(mockTx.username.create).toHaveBeenCalledWith({
+      data: { username: 'rajteacher@aakash', ownerType: 'TEACHER', ownerId: mockTeacher.id },
+    });
+  });
+
   it('throws ConflictError when username is already taken (global registry)', async () => {
     (prisma.organisation.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
       id: 'org-1',
       name: 'Aakash',
       normalizedName: 'aakash',
+      slug: 'aakash',
       createdAt: new Date(),
       updatedAt: new Date(),
     });

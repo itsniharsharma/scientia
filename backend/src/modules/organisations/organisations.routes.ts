@@ -29,6 +29,8 @@ const registerLimiter = withTestBypass(
 // is authenticated. Organisation names are not sensitive data.
 router.post('/register', registerLimiter, validate(registerOrganisationSchema), OrganisationsController.registerOrganisation);
 router.get('/', OrganisationsController.listOrganisations);
+// Public institute directory (the website's Institutes page).
+router.get('/directory', OrganisationsController.listInstituteDirectory);
 
 // Everything below requires an authenticated TEACHER, and every handler
 // additionally verifies (server-side, inside the service) that the teacher

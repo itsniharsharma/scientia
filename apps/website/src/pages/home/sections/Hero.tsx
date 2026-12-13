@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom';
 import { Container } from '../../../components/Container';
 import { ROUTES } from '../../../routes';
+import { BRAND } from '../../../config/brand';
 
+// Product facts only — no user counts or results we can't stand behind.
 const stats = [
-  { value: '5,000+', label: 'Active Students' },
-  { value: '500+', label: 'Mock Tests' },
-  { value: '10,000+', label: 'Practice Questions' },
-  { value: '98%', label: 'JEE Pass Rate' },
+  { value: '1,600+', label: 'Curated Questions' },
+  { value: 'JEE · NEET', label: 'Exam-Style Tests' },
+  { value: 'Instant', label: 'Scores & Rankings' },
+  { value: 'Any Size', label: 'Schools to Tuition Centres' },
 ];
 
 export function Hero() {
@@ -26,21 +28,21 @@ export function Hero() {
           <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-4 py-1.5 dark:border-brand-800 dark:bg-brand-950/40">
             <span className="h-1.5 w-1.5 rounded-full bg-brand-600 dark:bg-brand-400" />
             <span className="text-xs font-semibold uppercase tracking-wide sm:tracking-widest text-brand-700 dark:text-brand-400">
-              Trusted by 5,000+ JEE &amp; NEET Aspirants
+              One platform for every institute
             </span>
           </div>
 
           <h1 className="text-3xl font-bold leading-[1.1] tracking-tight text-slate-900 sm:text-5xl lg:text-[4.5rem] dark:text-white">
-            Chemistry Excellence.{' '}
-            <span className="text-brand-700 dark:text-brand-400">Structured Learning.</span>
+            Run your institute.{' '}
+            <span className="text-brand-700 dark:text-brand-400">Conduct every exam.</span>
             <br className="hidden sm:block" />
-            {' '}Assessment-Driven Results.
+            {' '}Track every student.
           </h1>
 
           <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-slate-600 dark:text-slate-300">
-            Scientia builds your chemistry foundation chapter by chapter — with concept-first
-            teaching, targeted practice, and assessment-driven feedback that actually improves
-            your rank.
+            {BRAND.name} gives schools, coaching institutes and tuition centres their own space to
+            onboard teachers and students, organise batches, and conduct online tests with
+            results the moment the exam ends.
           </p>
 
           <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
@@ -48,7 +50,7 @@ export function Hero() {
               to={ROUTES.SIGNUP}
               className="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-8 py-4 text-base font-semibold text-white shadow-sm transition-colors hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-700"
             >
-              Get Started Free
+              Register your institute
               <ArrowRightIcon />
             </Link>
             <Link

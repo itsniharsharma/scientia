@@ -107,6 +107,13 @@ export async function generateTest(
   teacherId: string,
   data: GenerateTestInput,
 ): Promise<TestWithQuestionsDto> {
+  // The batch decides which students (and which institute) receive the test,
+  // so it must be the teacher's own — same rule as scheduling a paper.
+  if (data.batchId) {
+    const batch = await prisma.batch.findUnique({ where: { id: data.batchId }, select: { teacherId: true } });
+    if (!batch) throw new NotFoundError('Batch not found');
+    if (batch.teacherId !== teacherId) throw new ForbiddenError('You do not own this batch');
+  }
   const raw = await generateAndPersistTest(teacherId, data);
   await invalidate(CACHE_KEYS.teacherTests(teacherId));
   return toTestWithQuestionsDto(raw!);

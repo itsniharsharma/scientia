@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Container } from '../../../components/Container';
 import { ROUTES } from '../../../routes';
+import { BRAND } from '../../../config/brand';
 
 export function CallToAction() {
   return (
@@ -8,11 +9,11 @@ export function CallToAction() {
       <Container>
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-white lg:text-4xl">
-            Start your journey to chemistry mastery today
+            Bring your institute to {BRAND.name}
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-brand-200">
-            Join thousands of students who cracked JEE and NEET with Scientia's structured,
-            assessment-driven program. Free to start. No commitment required.
+            Register your institute, let your teachers join, add your students and conduct your
+            first online test — all in one place.
           </p>
 
           <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
@@ -20,14 +21,14 @@ export function CallToAction() {
               to={ROUTES.SIGNUP}
               className="inline-flex items-center gap-2 rounded-xl bg-white px-8 py-4 text-base font-semibold text-brand-700 shadow-sm transition-colors hover:bg-brand-50"
             >
-              Get Started Free
+              Register your institute
               <ArrowRightIcon />
             </Link>
             <Link
               to={ROUTES.CONTACT}
               className="inline-flex items-center rounded-xl border border-brand-500 px-8 py-4 text-base font-semibold text-white transition-colors hover:border-brand-300 hover:bg-brand-800"
             >
-              Talk to a Teacher
+              Contact Us
             </Link>
           </div>
         </div>

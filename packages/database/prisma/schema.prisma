@@ -152,9 +152,18 @@ model Teacher {
   phone          String?  @unique
   email          String?  @unique
   telegramUserId String?  @unique
+  // The school in this teacher's login ID: username is "<handle>@<schoolSlug>".
+  // The foreign key means "raj@scientia" cannot exist unless school
+  // "scientia" does, and that school can never be deleted or re-slugged out
+  // from under it. A CHECK constraint (in the migration — Prisma can't
+  // express it) ties the two columns: a username with "@" must end in
+  // exactly "@<schoolSlug>", and a NULL schoolSlug means no "@" at all
+  // (only legacy pre-school accounts).
+  schoolSlug     String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  school               Organisation?         @relation("TeacherSchool", fields: [schoolSlug], references: [slug], onDelete: Restrict, onUpdate: Restrict)
   tests                Test[]
   batches              Batch[]
   uploadJobs           UploadJob[]
@@ -162,6 +171,7 @@ model Teacher {
   teacherOrganisations TeacherOrganisation[]
   studentAssignments   StudentOrganisation[] @relation("AssignedByTeacher")
 
+  @@index([schoolSlug])
   @@map("teachers")
 }
 
@@ -188,12 +198,19 @@ model Organisation {
   id             String   @id @default(uuid())
   name           String
   normalizedName String   @unique
+  // Permanent handle of the school: name lowercased with everything but
+  // a-z0-9 removed ("Delhi Public School" -> "delhipublicschool"). Every
+  // teacher username is <handle>@<slug>. Never change it after creation —
+  // it is baked into existing teachers' login IDs.
+  slug           String   @unique
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   teacherOrganisations TeacherOrganisation[]
   studentOrganisations StudentOrganisation[]
   batches              Batch[]
+  // Teachers whose login ID ends in @<this slug>.
+  handleTeachers       Teacher[]             @relation("TeacherSchool")
 
   @@map("organisations")
 }
@@ -215,15 +232,22 @@ model TeacherOrganisation {
   @@map("teacher_organisations")
 }
 
+// A student's enrolment in an institute. One global student account can be
+// enrolled in many institutes; the composite id makes a duplicate enrolment
+// impossible. Enrolment is what grants access: a student sees an institute's
+// batches and tests only while enrolled. Leaving deletes only this row —
+// batch memberships, attempts and results stay, and reappear on rejoining.
 model StudentOrganisation {
   studentId           String
   organisationId      String
-  assignedByTeacherId String
+  // The teacher who added the student, or null if the student joined the
+  // institute themselves from Join Community.
+  assignedByTeacherId String?
   createdAt           DateTime @default(now())
 
   student           Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   organisation      Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
-  assignedByTeacher Teacher      @relation("AssignedByTeacher", fields: [assignedByTeacherId], references: [id])
+  assignedByTeacher Teacher?     @relation("AssignedByTeacher", fields: [assignedByTeacherId], references: [id], onDelete: Restrict)
 
   @@id([studentId, organisationId])
   @@index([organisationId])

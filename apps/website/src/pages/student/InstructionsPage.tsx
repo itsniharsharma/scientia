@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { listScheduledTests, startAttempt, getAttempt } from '../../lib/attempts.api';
 import { ROUTES } from '../../routes';
+import { InstitutePrefix } from '../../components/InstitutePrefix';
 
 export function InstructionsPage() {
   const { testId } = useParams<{ testId: string }>();
@@ -81,7 +82,7 @@ export function InstructionsPage() {
           <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-950/40 dark:text-brand-400">
             Examination Instructions
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{test.name}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white"><InstitutePrefix institute={test.institute} />{test.name}</h1>
         </div>
 
         {/* Test Info */}

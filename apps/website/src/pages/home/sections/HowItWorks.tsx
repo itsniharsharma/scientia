@@ -5,46 +5,46 @@ import { Container } from '../../../components/Container';
 const steps = [
   {
     number: '01',
-    title: 'Subject',
-    description: 'Select from Organic, Inorganic, or Physical Chemistry',
+    title: 'Register',
+    description: 'Register your institute — it takes under a minute',
   },
   {
     number: '02',
-    title: 'Chapter',
-    description: 'Work through chapters in a proven learning sequence',
+    title: 'Teachers',
+    description: 'Teachers join your institute and get their own login',
   },
   {
     number: '03',
-    title: 'Topic',
-    description: 'Master each topic with concept-first explanations',
+    title: 'Students',
+    description: 'Add your students to the institute by username',
   },
   {
     number: '04',
-    title: 'Practice',
-    description: 'Solve curated question sets targeting each concept',
+    title: 'Batches',
+    description: 'Group students into batches that match your classes',
   },
   {
     number: '05',
-    title: 'Assessment',
-    description: 'Take timed tests that mirror actual exam conditions',
+    title: 'Exams',
+    description: 'Create or upload a test and schedule it for a batch',
   },
   {
     number: '06',
-    title: 'Improvement',
-    description: 'Get detailed analytics and act on your weak areas',
+    title: 'Results',
+    description: 'Scores and rankings appear the moment it ends',
   },
 ];
 
-export function LearningJourney() {
+export function HowItWorks() {
   return (
     <Section>
       <Container>
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-slate-900 lg:text-4xl dark:text-white">
-            Your learning journey, structured
+            How it works
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-slate-600 dark:text-slate-300">
-            Every student follows the same proven path — from foundation to full mastery.
+            From registering your institute to publishing results, in six steps.
           </p>
         </div>
 

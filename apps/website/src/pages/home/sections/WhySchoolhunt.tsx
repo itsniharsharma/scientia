@@ -1,12 +1,13 @@
 import { Section } from '../../../components/Section';
 import { Container } from '../../../components/Container';
 import { Card } from '../../../components/Card';
+import { BRAND } from '../../../config/brand';
 
 const pillars = [
   {
-    title: 'Concept Clarity',
+    title: 'Your Own Institute Space',
     description:
-      'Every chapter begins with first-principles teaching — no shortcuts, no rote-learning. Build the kind of understanding that holds up under JEE Advanced pressure.',
+      'Every institute gets its own teachers, students, batches, tests and results — kept separate from every other institute on the platform.',
     icon: (
       <svg
         width="24"
@@ -24,9 +25,9 @@ const pillars = [
     ),
   },
   {
-    title: 'Structured Curriculum',
+    title: 'Teacher IDs in Your Name',
     description:
-      'A carefully sequenced syllabus that builds complexity progressively — from NCERT foundations to advanced multi-concept problems, in the exact order that works.',
+      'Teachers join by picking your institute and get a login that carries its name, like priya_rao@mts — so everyone knows where they belong.',
     icon: (
       <svg
         width="24"
@@ -43,9 +44,9 @@ const pillars = [
     ),
   },
   {
-    title: 'Chapter-wise Practice',
+    title: 'Batches That Match Your Classes',
     description:
-      'Targeted question sets for every topic. Practice exactly what you learned, identify gaps immediately, and fix them before moving to the next chapter.',
+      'Group students the way you already teach them — by class, course or timing — and send each batch its own tests and schedule.',
     icon: (
       <svg
         width="24"
@@ -63,9 +64,9 @@ const pillars = [
     ),
   },
   {
-    title: 'Assessment-Driven Learning',
+    title: 'Results Without the Paperwork',
     description:
-      'Regular timed tests with detailed performance analytics. Know your weak areas before exam day — not after — so you can actually do something about them.',
+      'No answer sheets to check or marks to total. Tests are scored automatically and every student sees their result and review right away.',
     icon: (
       <svg
         width="24"
@@ -84,17 +85,17 @@ const pillars = [
   },
 ];
 
-export function WhyScientia() {
+export function WhySchoolhunt() {
   return (
     <Section muted>
       <Container>
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-slate-900 lg:text-4xl dark:text-white">
-            Why students choose Scientia
+            Why institutes choose {BRAND.name}
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-slate-600 dark:text-slate-300">
-            We've distilled what the best chemistry students do differently — and built it
-            into every lesson, every test, every feedback loop.
+            Everything a school or coaching centre does around exams, without the spreadsheets,
+            printouts and manual checking.
           </p>
         </div>
 

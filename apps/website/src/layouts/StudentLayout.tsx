@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/auth.store';
 import { logout } from '../lib/auth.api';
 import { flushStoredIntegrityEvents } from '../lib/useExamIntegrity';
 import { ROUTES } from '../routes';
+import { BRAND } from '../config/brand';
 import { ThemeToggleButton } from '../components/ThemeToggleButton';
 
 const NAV_ITEMS = [
@@ -40,6 +41,15 @@ const NAV_ITEMS = [
     icon: (
       <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+  },
+  {
+    to: ROUTES.STUDENT_COMMUNITY,
+    label: 'Join Community',
+    icon: (
+      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m-1 4h1m4-4h1m-1 4h1m-5 8v-4h2v4" />
       </svg>
     ),
   },
@@ -92,7 +102,7 @@ export function StudentLayout() {
               />
               <circle cx="16" cy="16" r="4" fill="currentColor" />
             </svg>
-            <span className="text-sm font-bold tracking-tight">Scientia</span>
+            <span className="text-sm font-bold tracking-tight">{BRAND.name}</span>
           </Link>
           <ThemeToggleButton className="h-8 w-8" />
         </div>
@@ -152,7 +162,7 @@ export function StudentLayout() {
             />
             <circle cx="16" cy="16" r="4" fill="currentColor" />
           </svg>
-          <span className="text-sm font-bold tracking-tight">Scientia</span>
+          <span className="text-sm font-bold tracking-tight">{BRAND.name}</span>
         </Link>
         <div className="flex items-center gap-1">
           <ThemeToggleButton />

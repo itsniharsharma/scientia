@@ -1,6 +1,7 @@
 import { Outlet, Link } from 'react-router-dom';
 import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import { ROUTES } from '../routes';
+import { BRAND } from '../config/brand';
 
 export function AuthLayout() {
   return (
@@ -13,7 +14,7 @@ export function AuthLayout() {
         className="mb-10 flex items-center gap-2.5 text-xl font-bold text-brand-700 dark:text-brand-400"
       >
         <HexIcon />
-        Scientia
+        {BRAND.name}
       </Link>
       <div className="w-full max-w-lg">
         <Outlet />

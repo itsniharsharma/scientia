@@ -1,17 +1,22 @@
 import { prisma } from '../../lib/prisma';
 import { NotFoundError, ForbiddenError } from '../../shared/errors';
+import {
+  visibleBatchWhere,
+  visibleAttemptWhere,
+  instituteRefSelect,
+  toInstituteRef,
+} from './institute-access';
+
+const batchInclude = {
+  teacher: { select: { username: true } },
+  organisation: instituteRefSelect,
+  _count: { select: { students: true, tests: true } },
+} as const;
 
 export async function listStudentBatches(studentId: string) {
   const enrollments = await prisma.batchStudent.findMany({
-    where: { studentId },
-    include: {
-      batch: {
-        include: {
-          teacher: { select: { username: true } },
-          _count: { select: { students: true, tests: true } },
-        },
-      },
-    },
+    where: { studentId, batch: visibleBatchWhere(studentId) },
+    include: { batch: { include: batchInclude } },
     orderBy: { joinedAt: 'asc' },
   });
 
@@ -22,20 +27,16 @@ export async function listStudentBatches(studentId: string) {
     studentCount: e.batch._count.students,
     testCount: e.batch._count.tests,
     joinedAt: e.joinedAt.toISOString(),
+    institute: toInstituteRef(e.batch.organisation),
   }));
 }
 
 export async function getStudentBatch(batchId: string, studentId: string) {
-  const enrollment = await prisma.batchStudent.findUnique({
-    where: { batchId_studentId: { batchId, studentId } },
-    include: {
-      batch: {
-        include: {
-          teacher: { select: { username: true } },
-          _count: { select: { students: true, tests: true } },
-        },
-      },
-    },
+  // Same visibility rule as the list: in the batch AND enrolled in its
+  // institute. One error for both cases, so a batch id reveals nothing.
+  const enrollment = await prisma.batchStudent.findFirst({
+    where: { batchId, studentId, batch: visibleBatchWhere(studentId) },
+    include: { batch: { include: batchInclude } },
   });
   if (!enrollment) throw new ForbiddenError('You are not enrolled in this batch');
 
@@ -47,6 +48,7 @@ export async function getStudentBatch(batchId: string, studentId: string) {
     studentCount: batch._count.students,
     testCount: batch._count.tests,
     joinedAt: enrollment.joinedAt.toISOString(),
+    institute: toInstituteRef(batch.organisation),
   };
 }
 
@@ -68,9 +70,15 @@ export async function getStudentProfile(studentId: string) {
 
 export async function listStudentAttempts(studentId: string) {
   const attempts = await prisma.attempt.findMany({
-    where: { studentId, status: { in: ['SUBMITTED', 'EXPIRED'] } },
+    where: { ...visibleAttemptWhere(studentId), status: { in: ['SUBMITTED', 'EXPIRED'] } },
     include: {
-      test: { select: { name: true, _count: { select: { testQuestions: true } } } },
+      test: {
+        select: {
+          name: true,
+          _count: { select: { testQuestions: true } },
+          batch: { select: { organisation: instituteRefSelect } },
+        },
+      },
     },
     orderBy: { submittedAt: 'desc' },
   });
@@ -88,5 +96,6 @@ export async function listStudentAttempts(studentId: string) {
     unattemptedCount: a.unattemptedCount,
     testName: a.test.name,
     questionCount: a.test._count.testQuestions,
+    institute: toInstituteRef(a.test.batch?.organisation),
   }));
 }

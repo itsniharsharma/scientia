@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Container } from '../components/Container';
 import { ROUTES } from '../routes';
+import { BRAND } from '../config/brand';
 
 const quickLinks = [
   { to: ROUTES.HOME, label: 'Home' },
@@ -21,11 +22,10 @@ export function Footer() {
               className="flex items-center gap-2.5 text-xl font-bold text-brand-700 dark:text-brand-400"
             >
               <HexIcon />
-              Scientia
+              {BRAND.name}
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              India's most structured chemistry coaching platform for JEE and NEET aspirants.
-              Built for students who are serious about results.
+              {BRAND.description}
             </p>
           </div>
 
@@ -47,41 +47,42 @@ export function Footer() {
             </ul>
           </div>
 
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
-              Contact
-            </h3>
-            <ul className="mt-4 space-y-3">
-              <li>
-                <a
-                  href="mailto:info@scientia.in"
-                  className="text-sm text-slate-600 transition-colors hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-400"
-                >
-                  info@scientia.in
-                </a>
-              </li>
-              <li>
-                <a
-                  href="tel:+919876543210"
-                  className="text-sm text-slate-600 transition-colors hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-400"
-                >
-                  +91 98765 43210
-                </a>
-              </li>
-              <li className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-                Chemistry Excellence Centre
-                <br />
-                Kota, Rajasthan 324005
-              </li>
-            </ul>
-          </div>
+          {(BRAND.contact.email || BRAND.contact.phone) && (
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+                Contact
+              </h3>
+              <ul className="mt-4 space-y-3">
+                {BRAND.contact.email && (
+                  <li>
+                    <a
+                      href={`mailto:${BRAND.contact.email}`}
+                      className="text-sm text-slate-600 transition-colors hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-400"
+                    >
+                      {BRAND.contact.email}
+                    </a>
+                  </li>
+                )}
+                {BRAND.contact.phone && (
+                  <li>
+                    <a
+                      href={`tel:${BRAND.contact.phone.replace(/\s/g, '')}`}
+                      className="text-sm text-slate-600 transition-colors hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-400"
+                    >
+                      {BRAND.contact.phone}
+                    </a>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-100 py-6 sm:flex-row dark:border-slate-800">
           <p className="text-sm text-slate-400 dark:text-slate-500">
-            © {new Date().getFullYear()} Scientia. All rights reserved.
+            © {new Date().getFullYear()} {BRAND.name}. All rights reserved.
           </p>
-          <p className="text-sm text-slate-400 dark:text-slate-500">Structured learning. Real results.</p>
+          <p className="text-sm text-slate-400 dark:text-slate-500">{BRAND.tagline}</p>
         </div>
       </Container>
     </footer>

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getStudentDashboard } from '../../lib/attempts.api';
 import { ROUTES } from '../../routes';
 import type { ScheduledTestDto, AttemptSummaryDto } from '../../types/attempt';
+import { InstitutePrefix } from '../../components/InstitutePrefix';
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-IN', {
@@ -27,7 +28,7 @@ function UpcomingTestCard({ test }: { test: ScheduledTestDto }) {
     <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-slate-900 truncate dark:text-white">{test.name}</h3>
+          <h3 className="font-semibold text-slate-900 truncate dark:text-white"><InstitutePrefix institute={test.institute} />{test.name}</h3>
           {test.batchName && (
             <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">{test.batchName}</p>
           )}
@@ -68,7 +69,7 @@ function RecentAttemptCard({ attempt }: { attempt: AttemptSummaryDto }) {
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-slate-900 truncate dark:text-white">{attempt.testName}</h3>
+          <h3 className="font-semibold text-slate-900 truncate dark:text-white"><InstitutePrefix institute={attempt.institute} />{attempt.testName}</h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{attempt.questionCount} questions</p>
           <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
             {attempt.submittedAt ? formatDate(attempt.submittedAt) : '—'}

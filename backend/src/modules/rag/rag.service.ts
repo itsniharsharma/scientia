@@ -151,7 +151,7 @@ class RagServiceImpl implements RagService {
 
     if (hasInsufficientEvidence(context)) {
       const result: GenerationResult = {
-        answer: "Sorry, I don't have enough information about that in the current Scientia knowledge available to me.",
+        answer: "Sorry, I don't have enough information about that in the current Schoolhunt knowledge available to me.",
         sources: [],
         insufficientEvidence: true,
       };

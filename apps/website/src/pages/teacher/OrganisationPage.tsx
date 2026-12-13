@@ -77,7 +77,7 @@ export default function OrganisationPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">School</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Student Management</h1>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
           Assign existing students to a school you belong to.
         </p>

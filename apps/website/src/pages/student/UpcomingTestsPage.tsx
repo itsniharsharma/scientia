@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { listScheduledTests } from '../../lib/attempts.api';
 import { ROUTES } from '../../routes';
 import type { ScheduledTestDto } from '../../types/attempt';
+import { InstitutePrefix } from '../../components/InstitutePrefix';
 
 function formatDateTime(iso: string) {
   return new Date(iso).toLocaleString('en-IN', {
@@ -60,7 +61,7 @@ function TestRow({ test }: { test: ScheduledTestDto }) {
               {badgeLabel}
             </span>
           </div>
-          <h3 className="font-semibold text-slate-900 truncate dark:text-white">{test.name}</h3>
+          <h3 className="font-semibold text-slate-900 truncate dark:text-white"><InstitutePrefix institute={test.institute} />{test.name}</h3>
           {test.batchName && (
             <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">{test.batchName}</p>
           )}

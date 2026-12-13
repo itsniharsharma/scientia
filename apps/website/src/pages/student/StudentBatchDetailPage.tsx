@@ -2,6 +2,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getStudentBatch } from '../../lib/student.api';
 import { ROUTES } from '../../routes';
+import { InstitutePrefix } from '../../components/InstitutePrefix';
 
 export default function StudentBatchDetailPage() {
   const { batchId } = useParams<{ batchId: string }>();
@@ -46,10 +47,18 @@ export default function StudentBatchDetailPage() {
         All Batches
       </Link>
 
-      <h1 className="mb-6 text-2xl font-bold text-slate-900 dark:text-white">{data.name}</h1>
+      <h1 className="mb-6 text-2xl font-bold text-slate-900 dark:text-white"><InstitutePrefix institute={data.institute} />{data.name}</h1>
 
       <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
         <dl className="space-y-4">
+          {data.institute && (
+            <div className="flex justify-between border-b border-slate-50 pb-4 dark:border-slate-700">
+              <dt className="text-sm text-slate-500 dark:text-slate-400">Institute</dt>
+              <dd className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                {data.institute.name} <span className="font-normal text-slate-400">@{data.institute.slug}</span>
+              </dd>
+            </div>
+          )}
           <div className="flex justify-between border-b border-slate-50 pb-4 dark:border-slate-700">
             <dt className="text-sm text-slate-500 dark:text-slate-400">Batch Name</dt>
             <dd className="text-sm font-semibold text-slate-800 dark:text-slate-100">{data.name}</dd>

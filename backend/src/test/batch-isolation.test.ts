@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 vi.mock('../lib/prisma', () => ({
   prisma: {
     batchStudent: {
-      findUnique: vi.fn(),
+      findFirst: vi.fn(),
       findMany: vi.fn(),
     },
     batch: {
@@ -57,18 +57,19 @@ describe('getStudentBatch — cross-batch access prevention', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('throws ForbiddenError when student is not enrolled in the batch', async () => {
-    (prisma.batchStudent.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    (prisma.batchStudent.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue(null);
 
     await expect(getStudentBatch(BATCH_1, STUDENT_B)).rejects.toThrow(ForbiddenError);
   });
 
   it('returns batch details when student is enrolled', async () => {
-    (prisma.batchStudent.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
+    (prisma.batchStudent.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue({
       joinedAt: new Date(),
       batch: {
         id: BATCH_1,
         name: 'Batch A',
         teacher: { username: 'teacher1' },
+        organisation: { id: 'org-mts', name: 'MTS', slug: 'mts' },
         _count: { students: 5, tests: 2 },
       },
     });
@@ -76,5 +77,22 @@ describe('getStudentBatch — cross-batch access prevention', () => {
     const result = await getStudentBatch(BATCH_1, STUDENT_A);
     expect(result.id).toBe(BATCH_1);
     expect(result.name).toBe('Batch A');
+    expect(result.institute).toEqual({ id: 'org-mts', name: 'MTS', slug: 'mts' });
+  });
+
+  it('only finds the batch through the institute-enrolment rule, for this student', async () => {
+    (prisma.batchStudent.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    await expect(getStudentBatch(BATCH_1, STUDENT_A)).rejects.toThrow(ForbiddenError);
+
+    const where = (prisma.batchStudent.findFirst as ReturnType<typeof vi.fn>).mock.calls[0][0].where;
+    expect(where.batchId).toBe(BATCH_1);
+    expect(where.studentId).toBe(STUDENT_A);
+    expect(where.batch).toEqual({
+      students: { some: { studentId: STUDENT_A } },
+      OR: [
+        { organisationId: null },
+        { organisation: { studentOrganisations: { some: { studentId: STUDENT_A } } } },
+      ],
+    });
   });
 });

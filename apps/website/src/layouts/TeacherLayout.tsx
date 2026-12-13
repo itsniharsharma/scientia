@@ -3,6 +3,7 @@ import { Outlet, Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/auth.store';
 import { logout } from '../lib/auth.api';
 import { ROUTES } from '../routes';
+import { BRAND } from '../config/brand';
 import { ThemeToggleButton } from '../components/ThemeToggleButton';
 
 const NAV_ITEMS = [
@@ -25,7 +26,16 @@ const NAV_ITEMS = [
     ),
   },
   {
-    to: ROUTES.TEACHER_ORGANISATION,
+    to: ROUTES.TEACHER_STUDENTS,
+    label: 'Student Management',
+    icon: (
+      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+      </svg>
+    ),
+  },
+  {
+    to: ROUTES.TEACHER_SCHOOL,
     label: 'School',
     icon: (
       <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
@@ -75,7 +85,7 @@ export function TeacherLayout() {
               />
               <circle cx="16" cy="16" r="4" fill="currentColor" />
             </svg>
-            <span className="text-sm font-bold tracking-tight">Scientia</span>
+            <span className="text-sm font-bold tracking-tight">{BRAND.name}</span>
           </Link>
           <ThemeToggleButton className="h-8 w-8" />
         </div>
@@ -135,7 +145,7 @@ export function TeacherLayout() {
             />
             <circle cx="16" cy="16" r="4" fill="currentColor" />
           </svg>
-          <span className="text-sm font-bold tracking-tight">Scientia</span>
+          <span className="text-sm font-bold tracking-tight">{BRAND.name}</span>
         </Link>
         <div className="flex items-center gap-1">
           <ThemeToggleButton />

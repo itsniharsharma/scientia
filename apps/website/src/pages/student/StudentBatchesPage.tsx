@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { listStudentBatches } from '../../lib/student.api';
 import { ROUTES } from '../../routes';
+import { InstitutePrefix } from '../../components/InstitutePrefix';
 
 export default function StudentBatchesPage() {
   const navigate = useNavigate();
@@ -55,7 +56,7 @@ export default function StudentBatchesPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
               </div>
-              <h3 className="font-semibold text-slate-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-400">{batch.name}</h3>
+              <h3 className="font-semibold text-slate-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-400"><InstitutePrefix institute={batch.institute} />{batch.name}</h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Teacher: {batch.teacherUsername}</p>
               <div className="mt-2 flex items-center gap-4 text-xs text-slate-400 dark:text-slate-500">
                 <span>{batch.studentCount} student{batch.studentCount !== 1 ? 's' : ''}</span>

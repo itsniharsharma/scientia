@@ -54,6 +54,8 @@ export type RegisterStudentInput = z.infer<typeof registerStudentSchema>;
 // Teacher registration selects an EXISTING organisation by id — the backend
 // verifies the organisation actually exists before creating the teacher.
 // There is no way to create a new organisation through this schema.
+// `username` here is only the handle: the server appends "@<school slug>"
+// to form the stored login ID (see organisations/school-handle.ts).
 export const registerTeacherSchema = z.object({
   firstName: firstNameSchema,
   lastName: lastNameSchema,

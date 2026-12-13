@@ -2,11 +2,13 @@ import { prisma } from '../../lib/prisma';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/errors';
 import type { RegisterOrganisationInput, AssignStudentToOrganisationInput } from '@scientia/validators';
 import type {
+  InstituteDirectoryEntryDto,
   OrganisationDto,
   OrganisationMembershipDto,
   StudentOrganisationDto,
 } from '@scientia/types';
 import { Prisma } from '@prisma/client';
+import { toSchoolSlug } from './school-handle';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -34,8 +36,8 @@ export async function requireTeacherOrgMember(
   return membership.organisation;
 }
 
-function toOrganisationDto(o: { id: string; name: string; createdAt: Date }): OrganisationDto {
-  return { id: o.id, name: o.name, createdAt: o.createdAt.toISOString() };
+function toOrganisationDto(o: { id: string; name: string; slug: string; createdAt: Date }): OrganisationDto {
+  return { id: o.id, name: o.name, slug: o.slug, createdAt: o.createdAt.toISOString() };
 }
 
 // ─── Service Functions ────────────────────────────────────────────────────────
@@ -45,13 +47,17 @@ export async function registerOrganisation(
 ): Promise<OrganisationDto> {
   const name = data.name.trim();
   const normalizedName = normalizeOrganisationName(name);
+  // The validator guarantees the name has letters/digits, so the slug is never empty.
+  const slug = toSchoolSlug(name);
 
   let organisation;
   try {
     organisation = await prisma.organisation.create({
-      data: { name, normalizedName },
+      data: { name, normalizedName, slug },
     });
   } catch (err) {
+    // Unique on normalizedName or slug: "St. Xavier's" and "St Xaviers" would
+    // share a slug, and with it every teacher login ID, so the second is refused.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
       throw new ConflictError('A school with this name already exists');
     }
@@ -61,11 +67,35 @@ export async function registerOrganisation(
   return toOrganisationDto(organisation);
 }
 
+// Public institute directory (Institutes page, Join Community): every
+// institute with its size. Names and counts only — nothing private.
+export async function listInstituteDirectory(onlyId?: string): Promise<InstituteDirectoryEntryDto[]> {
+  const organisations = await prisma.organisation.findMany({
+    where: onlyId ? { id: onlyId } : undefined,
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      createdAt: true,
+      _count: { select: { teacherOrganisations: true, studentOrganisations: true } },
+    },
+    orderBy: { name: 'asc' },
+  });
+  return organisations.map((o) => ({
+    id: o.id,
+    name: o.name,
+    slug: o.slug,
+    createdAt: o.createdAt.toISOString(),
+    teacherCount: o._count.teacherOrganisations,
+    studentCount: o._count.studentOrganisations,
+  }));
+}
+
 // Public listing — used to populate the teacher-signup organisation dropdown
 // before the teacher has an account. Organisation names are not sensitive.
 export async function listOrganisations(): Promise<OrganisationDto[]> {
   const organisations = await prisma.organisation.findMany({
-    select: { id: true, name: true, createdAt: true },
+    select: { id: true, name: true, slug: true, createdAt: true },
     orderBy: { name: 'asc' },
   });
   return organisations.map(toOrganisationDto);
@@ -76,13 +106,14 @@ export async function listMyOrganisations(
 ): Promise<OrganisationMembershipDto[]> {
   const memberships = await prisma.teacherOrganisation.findMany({
     where: { teacherId },
-    include: { organisation: { select: { id: true, name: true } } },
+    include: { organisation: { select: { id: true, name: true, slug: true } } },
     orderBy: { createdAt: 'asc' },
   });
 
   return memberships.map((m) => ({
     organisationId: m.organisation.id,
     organisationName: m.organisation.name,
+    organisationSlug: m.organisation.slug,
     joinedAt: m.createdAt.toISOString(),
   }));
 }
@@ -113,6 +144,7 @@ export async function joinOrganisation(
   return {
     organisationId: organisation.id,
     organisationName: organisation.name,
+    organisationSlug: organisation.slug,
     joinedAt: membership.createdAt.toISOString(),
   };
 }
@@ -184,13 +216,14 @@ export async function listMyStudentOrganisations(
 ): Promise<OrganisationMembershipDto[]> {
   const assignments = await prisma.studentOrganisation.findMany({
     where: { studentId },
-    include: { organisation: { select: { id: true, name: true } } },
+    include: { organisation: { select: { id: true, name: true, slug: true } } },
     orderBy: { createdAt: 'asc' },
   });
 
   return assignments.map((a) => ({
     organisationId: a.organisation.id,
     organisationName: a.organisation.name,
+    organisationSlug: a.organisation.slug,
     joinedAt: a.createdAt.toISOString(),
   }));
 }

@@ -1,7 +1,7 @@
 const SUGGESTED_QUESTIONS = [
-  'What is Scientia?',
-  'How does Scientia work?',
-  'What features does Scientia provide?',
+  'What is Schoolhunt?',
+  'How does Schoolhunt work?',
+  'What features does Schoolhunt provide?',
   'What subscriptions are available?',
   'How do examinations work?',
 ];
@@ -27,7 +27,7 @@ export function HelpdeskEmptyState({ onSelectQuestion }: { onSelectQuestion: (qu
       </div>
       <h3 className="text-base font-bold text-slate-900 dark:text-white">How can we help?</h3>
       <p className="mt-1.5 max-w-xs text-sm text-slate-500 dark:text-slate-400">
-        Ask about Scientia, its features, policies, subscriptions, examinations, or how the platform works.
+        Ask about Schoolhunt, its features, policies, subscriptions, examinations, or how the platform works.
       </p>
 
       <div className="mt-6 flex w-full flex-col gap-2">

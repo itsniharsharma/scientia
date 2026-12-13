@@ -27,6 +27,18 @@ export async function listOrganisations(
   }
 }
 
+export async function listInstituteDirectory(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    res.json(await OrganisationsService.listInstituteDirectory());
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function listMyOrganisations(
   req: Request,
   res: Response,

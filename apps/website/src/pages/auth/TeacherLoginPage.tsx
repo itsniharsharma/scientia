@@ -71,7 +71,7 @@ export function TeacherLoginPage() {
           <input
             {...register('username')}
             type="text"
-            placeholder="teacher_username"
+            placeholder="name@school"
             autoComplete="username"
             className={inputClass(!!errors.username)}
           />

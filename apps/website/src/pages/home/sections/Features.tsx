@@ -3,9 +3,9 @@ import { Container } from '../../../components/Container';
 
 const features = [
   {
-    title: 'Chapter-wise Question Banks',
+    title: 'Curated Question Bank',
     description:
-      "Hundreds of curated questions organized by chapter and difficulty. Every question is mapped to specific concepts so you know exactly what you're practicing.",
+      'Over 1,600 questions organised by subject, chapter and topic. Teachers build a fair, balanced test in minutes instead of typing one from scratch.',
     icon: (
       <svg
         width="24"
@@ -22,9 +22,9 @@ const features = [
     ),
   },
   {
-    title: 'Timed Mock Tests',
+    title: 'Timed Online Exams',
     description:
-      "Full-length chapter and cumulative tests with real exam timers. Build speed and accuracy under pressure, exactly as you'll face in JEE and NEET.",
+      'Schedule a test for a batch and students take it at the same time, with a real exam timer and answers saved as they go — just like JEE and NEET.',
     icon: (
       <svg
         width="24"
@@ -42,9 +42,9 @@ const features = [
     ),
   },
   {
-    title: 'Performance Analytics',
+    title: 'Instant Results & Rankings',
     description:
-      'Visual dashboards show your accuracy by topic, time spent per question, and improvement trends. Stop guessing — know exactly where to focus.',
+      'Every test is scored the moment it ends. Teachers see the highest, average and lowest scores and a ranked list of every student.',
     icon: (
       <svg
         width="24"
@@ -62,9 +62,9 @@ const features = [
     ),
   },
   {
-    title: 'Detailed Solutions',
+    title: 'Your Own Papers',
     description:
-      'Every question includes a step-by-step solution that shows the reasoning, not just the answer. Learn the method, not just the result.',
+      'Already have question papers? Upload them with their answer key and schedule them as online tests — diagrams and formulas included.',
     icon: (
       <svg
         width="24"
@@ -82,9 +82,9 @@ const features = [
     ),
   },
   {
-    title: 'Progress Tracking',
+    title: 'Exam Integrity',
     description:
-      'Chapter completion, test scores, and streak data all in one place. See your growth over weeks and months, and stay motivated with visible progress.',
+      'Switching tabs, leaving the exam window, closing the page and screenshot shortcuts are all recorded, so teachers see exactly who stepped away.',
     icon: (
       <svg
         width="24"
@@ -101,9 +101,9 @@ const features = [
     ),
   },
   {
-    title: 'Teacher Insights',
+    title: 'Student Dashboards',
     description:
-      'Your teacher sees your performance data and can identify struggling students before they fall behind. Personalised guidance at scale.',
+      'Students see their upcoming tests, results and a question-by-question review of every attempt — all from their own login.',
     icon: (
       <svg
         width="24"
@@ -129,11 +129,11 @@ export function Features() {
       <Container>
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-slate-900 lg:text-4xl dark:text-white">
-            Everything you need to crack the exam
+            Everything an institute needs to run exams
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-slate-600 dark:text-slate-300">
-            No gimmicks. No filler content. Every feature is designed around one goal: helping
-            you score higher.
+            From building a paper to publishing the rankings, every step of an exam happens in
+            one place.
           </p>
         </div>
 

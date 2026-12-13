@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Button';
 import { ROUTES } from '../../routes';
+import { BRAND } from '../../config/brand';
 import { registerStudent, registerTeacher, warmUpServer } from '../../lib/auth.api';
 import { getApiErrorMessage } from '../../lib/api-error';
 import { listOrganisations, registerOrganisation } from '../../lib/organisations.api';
@@ -57,7 +58,12 @@ const teacherSchema = z.object({
 type TeacherFormData = z.infer<typeof teacherSchema>;
 
 const organisationSchema = z.object({
-  name: z.string().trim().min(2, 'School name must be at least 2 characters').max(100),
+  name: z
+    .string()
+    .trim()
+    .min(2, 'School name must be at least 2 characters')
+    .max(100)
+    .refine((n) => /[a-zA-Z0-9]/.test(n), 'School name must contain letters or numbers'),
 });
 
 type OrganisationFormData = z.infer<typeof organisationSchema>;
@@ -128,7 +134,7 @@ function RoleSelector({ onSelect }: { onSelect: (role: Role) => void }) {
       {/* Header */}
       <div className="mb-8 text-center">
         <p className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-brand-600 dark:text-brand-400">
-          Join Scientia
+          Join {BRAND.name}
         </p>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
           Who are you?
@@ -346,7 +352,7 @@ function StudentSignupForm({ onBack }: { onBack: () => void }) {
 
         <FormField
           label="Username"
-          hint="This is your unique ID on Scientia"
+          hint={`This is your unique ID on ${BRAND.name}`}
           error={errors.username?.message}
         >
           <input
@@ -399,8 +405,15 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<TeacherFormData>({ resolver: zodResolver(teacherSchema) });
+
+  // The server builds the login ID as <handle>@<school slug>; mirror it here
+  // so the teacher sees exactly what they will log in with.
+  const selectedSchool = organisations.find((o) => o.id === watch('organisationId'));
+  const handle = (watch('username') ?? '').trim().toLowerCase();
+  const loginIdPreview = selectedSchool && handle ? `${handle}@${selectedSchool.slug}` : null;
 
   const onSubmit = async (data: TeacherFormData) => {
     setServerError(null);
@@ -499,34 +512,6 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
           />
         </FormField>
 
-        <FormField
-          label="Username"
-          hint="This is your unique ID on Scientia"
-          error={errors.username?.message}
-        >
-          <input
-            {...register('username')}
-            type="text"
-            placeholder="priya_rao"
-            autoComplete="username"
-            className={inputClass(!!errors.username)}
-          />
-        </FormField>
-
-        <FormField
-          label="Passkey"
-          hint="At least 8 characters"
-          error={errors.password?.message}
-        >
-          <input
-            {...register('password')}
-            type="password"
-            placeholder="••••••••"
-            autoComplete="new-password"
-            className={inputClass(!!errors.password)}
-          />
-        </FormField>
-
         <FormField label="School" error={errors.organisationId?.message}>
           <select
             {...register('organisationId')}
@@ -558,6 +543,39 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
           )}
         </FormField>
 
+        <FormField
+          label="Username"
+          hint={loginIdPreview ? `You'll log in as ${loginIdPreview}` : 'Select your school first'}
+          error={errors.username?.message}
+        >
+          <div className="flex">
+            <input
+              {...register('username')}
+              type="text"
+              placeholder="priya_rao"
+              autoComplete="username"
+              className={`${inputClass(!!errors.username)} min-w-0 rounded-r-none`}
+            />
+            <span className="flex max-w-[55%] shrink-0 items-center truncate rounded-r-xl border border-l-0 border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+              @{selectedSchool?.slug ?? 'school'}
+            </span>
+          </div>
+        </FormField>
+
+        <FormField
+          label="Passkey"
+          hint="At least 8 characters"
+          error={errors.password?.message}
+        >
+          <input
+            {...register('password')}
+            type="password"
+            placeholder="••••••••"
+            autoComplete="new-password"
+            className={inputClass(!!errors.password)}
+          />
+        </FormField>
+
         <Button type="submit" size="lg" loading={isSubmitting} className="w-full mt-2">
           Create Account →
         </Button>
@@ -574,7 +592,7 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
 
 function OrganisationSignupForm({ onBack }: { onBack: () => void }) {
   const [serverError, setServerError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ name: string } | null>(null);
+  const [created, setCreated] = useState<{ name: string; slug: string } | null>(null);
 
   const {
     register,
@@ -586,7 +604,7 @@ function OrganisationSignupForm({ onBack }: { onBack: () => void }) {
     setServerError(null);
     try {
       const org = await registerOrganisation(data.name.trim());
-      setCreated({ name: org.name });
+      setCreated({ name: org.name, slug: org.slug });
     } catch (err: unknown) {
       setServerError(getApiErrorMessage(err, 'Something went wrong. Please try again.'));
     }
@@ -601,6 +619,7 @@ function OrganisationSignupForm({ onBack }: { onBack: () => void }) {
         <h1 className="text-xl font-bold text-slate-900 dark:text-white">"{created.name}" is registered</h1>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
           Teachers can now select {created.name} from the school dropdown when they sign up.
+          Their usernames will end in <span className="font-semibold">@{created.slug}</span>.
         </p>
         <Link
           to={ROUTES.TEACHER_LOGIN}

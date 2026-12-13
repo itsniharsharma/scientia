@@ -8,6 +8,12 @@ import {
 import { getCached, invalidate, CACHE_KEYS, TTL } from '../../shared/cache';
 import { scoreResponse, isAttempted } from './score.service';
 import { resolveTestStatus } from '../tests/tests.utils';
+import {
+  visibleTestWhere,
+  visibleAttemptWhere,
+  instituteRefSelect,
+  toInstituteRef,
+} from '../student/institute-access';
 import type {
   AttemptDto,
   AttemptWithDetailsDto,
@@ -162,6 +168,17 @@ export async function startAttempt(
     include: { testQuestions: { orderBy: { position: 'asc' } } },
   });
   if (!test) throw new NotFoundError('Test not found');
+
+  // A student may only start a test scheduled into one of their batches, in
+  // an institute they are enrolled in. Checked before anything else about
+  // the test is revealed. (Previously any student could start any test id.)
+  const canAccess = await prisma.test.count({
+    where: { id: testId, ...visibleTestWhere(studentId) },
+  });
+  if (canAccess === 0) {
+    throw new ForbiddenError('You do not have access to this test');
+  }
+
   const resolvedStatus = resolveTestStatus(test);
   if (resolvedStatus === 'COMPLETED') {
     throw new UnprocessableError('This test has ended.');
@@ -460,19 +477,11 @@ export async function getAttemptReview(attemptId: string, studentId: string) {
 
 export async function listScheduledTests(studentId: string) {
   const tests = await prisma.test.findMany({
-    where: {
-      status: 'SCHEDULED',
-      OR: [
-        // Tests in batches the student belongs to
-        { batch: { students: { some: { studentId } } } },
-        // Legacy tests with no batch (visible to all students)
-        { batchId: null },
-      ],
-    },
+    where: { status: 'SCHEDULED', ...visibleTestWhere(studentId) },
     include: {
       _count: { select: { testQuestions: true } },
       attempts: { where: { studentId }, select: { id: true, status: true } },
-      batch: { select: { name: true } },
+      batch: { select: { name: true, organisation: instituteRefSelect } },
     },
     orderBy: { scheduledAt: 'asc' },
   });
@@ -495,6 +504,7 @@ export async function listScheduledTests(studentId: string) {
           | 'SUBMITTED'
           | 'EXPIRED'
           | null,
+        institute: toInstituteRef(t.batch?.organisation),
       };
     });
 }
@@ -507,13 +517,21 @@ export async function getStudentDashboard(studentId: string) {
       const [upcomingTests, recentAttempts, submittedStats] = await Promise.all([
         listScheduledTests(studentId),
         prisma.attempt.findMany({
-          where: { studentId, status: { in: ['SUBMITTED', 'EXPIRED'] } },
-          include: { test: { select: { name: true, _count: { select: { testQuestions: true } } } } },
+          where: { ...visibleAttemptWhere(studentId), status: { in: ['SUBMITTED', 'EXPIRED'] } },
+          include: {
+            test: {
+              select: {
+                name: true,
+                _count: { select: { testQuestions: true } },
+                batch: { select: { organisation: instituteRefSelect } },
+              },
+            },
+          },
           orderBy: { submittedAt: 'desc' },
           take: 5,
         }),
         prisma.attempt.aggregate({
-          where: { studentId, status: { in: ['SUBMITTED', 'EXPIRED'] } },
+          where: { ...visibleAttemptWhere(studentId), status: { in: ['SUBMITTED', 'EXPIRED'] } },
           _count: { id: true },
           _avg: { score: true },
         }),
@@ -538,6 +556,7 @@ export async function getStudentDashboard(studentId: string) {
           unattemptedCount: a.unattemptedCount,
           testName: a.test.name,
           questionCount: a.test._count.testQuestions,
+          institute: toInstituteRef(a.test.batch?.organisation),
         })),
         stats: { totalAttempts, averageScore },
       };

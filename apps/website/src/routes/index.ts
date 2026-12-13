@@ -2,6 +2,7 @@ export const ROUTES = {
   HOME: '/',
   ABOUT: '/about',
   CONTACT: '/contact',
+  INSTITUTES: '/institutes',
   SIGNUP: '/signup',
   STUDENT_LOGIN: '/student/login',
   TEACHER_LOGIN: '/teacher/login',
@@ -15,7 +16,8 @@ export const ROUTES = {
   TEACHER_BATCHES: '/teacher/batches',
   TEACHER_BATCH: (id: string) => `/teacher/batches/${id}` as const,
   TEACHER_BATCH_TEST_NEW: (batchId: string) => `/teacher/batches/${batchId}/tests/new` as const,
-  TEACHER_ORGANISATION: '/teacher/organisation',
+  TEACHER_STUDENTS: '/teacher/students',
+  TEACHER_SCHOOL: '/teacher/school',
   TEACHER_PROFILE: '/teacher/profile',
 
   // Student portal
@@ -26,6 +28,7 @@ export const ROUTES = {
   STUDENT_UPCOMING_TESTS: '/student/upcoming-tests',
   STUDENT_RECENT_TESTS: '/student/recent-tests',
   STUDENT_PROFILE: '/student/profile',
+  STUDENT_COMMUNITY: '/student/community',
   STUDENT_TEST_INSTRUCTIONS: (testId: string) => `/student/tests/${testId}/instructions` as const,
   STUDENT_EXAM: (attemptId: string) => `/student/attempts/${attemptId}/exam` as const,
   STUDENT_RESULT: (attemptId: string) => `/student/attempts/${attemptId}/result` as const,

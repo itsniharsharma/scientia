@@ -1,3 +1,4 @@
+import type { InstituteRefDto } from './organisation';
 import type { CorrectAnswerSnapshot, TestQuestionDto } from './test';
 
 export type AttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED';
@@ -52,11 +53,13 @@ export interface ScheduledTestDto {
   attempted: boolean;
   attemptId: string | null;
   attemptStatus: AttemptStatus | null;
+  institute: InstituteRefDto | null;
 }
 
 export interface AttemptSummaryDto extends AttemptDto {
   testName: string;
   questionCount: number;
+  institute: InstituteRefDto | null;
 }
 
 export interface StudentDashboardDto {

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 
 // Layouts and route guards are always needed — keep eager
 import { PublicLayout } from '../layouts/PublicLayout';
@@ -15,6 +15,7 @@ import { StudentLoginPage } from '../pages/auth/StudentLoginPage';
 
 // ── Lazy-loaded page chunks (split by route) ──────────────────────────────────
 const AboutPage         = lazy(() => import('../pages/about/AboutPage').then(m => ({ default: m.AboutPage })));
+const InstitutesPage    = lazy(() => import('../pages/institutes/InstitutesPage').then(m => ({ default: m.InstitutesPage })));
 const ContactPage       = lazy(() => import('../pages/contact/ContactPage').then(m => ({ default: m.ContactPage })));
 const SignupPage        = lazy(() => import('../pages/signup/SignupPage').then(m => ({ default: m.SignupPage })));
 
@@ -27,6 +28,7 @@ const TestAnalyticsPage = lazy(() => import('../pages/teacher/TestAnalyticsPage'
 const BatchesPage       = lazy(() => import('../pages/teacher/BatchesPage'));
 const BatchDetailPage   = lazy(() => import('../pages/teacher/BatchDetailPage'));
 const OrganisationPage  = lazy(() => import('../pages/teacher/OrganisationPage'));
+const SchoolPage        = lazy(() => import('../pages/teacher/SchoolPage'));
 const TeacherProfilePage = lazy(() => import('../pages/teacher/TeacherProfilePage'));
 
 // Student portal
@@ -38,6 +40,7 @@ const ResultPage           = lazy(() => import('../pages/student/ResultPage').th
 const AttemptReviewPage    = lazy(() => import('../pages/student/AttemptReviewPage').then(m => ({ default: m.AttemptReviewPage })));
 const StudentBatchesPage   = lazy(() => import('../pages/student/StudentBatchesPage'));
 const StudentBatchDetailPage = lazy(() => import('../pages/student/StudentBatchDetailPage'));
+const CommunityPage        = lazy(() => import('../pages/student/CommunityPage'));
 const UpcomingTestsPage    = lazy(() => import('../pages/student/UpcomingTestsPage'));
 const RecentTestsPage      = lazy(() => import('../pages/student/RecentTestsPage'));
 const StudentProfilePage   = lazy(() => import('../pages/student/StudentProfilePage'));
@@ -59,6 +62,7 @@ export function AppRouter() {
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/institutes" element={<InstitutesPage />} />
         </Route>
 
         {/* Auth pages */}
@@ -79,7 +83,10 @@ export function AppRouter() {
             <Route path="/teacher/tests/:testId" element={<TestDetailPage />} />
             <Route path="/teacher/tests/:testId/review" element={<TestReviewPage />} />
             <Route path="/teacher/tests/:testId/analytics" element={<TestAnalyticsPage />} />
-            <Route path="/teacher/organisation" element={<OrganisationPage />} />
+            <Route path="/teacher/students" element={<OrganisationPage />} />
+            {/* Old link to Student Management — keep bookmarks working */}
+            <Route path="/teacher/organisation" element={<Navigate to="/teacher/students" replace />} />
+            <Route path="/teacher/school" element={<SchoolPage />} />
             <Route path="/teacher/profile" element={<TeacherProfilePage />} />
           </Route>
         </Route>
@@ -95,6 +102,7 @@ export function AppRouter() {
             <Route path="/student/batches/:batchId" element={<StudentBatchDetailPage />} />
             <Route path="/student/upcoming-tests" element={<UpcomingTestsPage />} />
             <Route path="/student/recent-tests" element={<RecentTestsPage />} />
+            <Route path="/student/community" element={<CommunityPage />} />
             <Route path="/student/profile" element={<StudentProfilePage />} />
             {/* Legacy route kept so existing bookmarks don't 404 */}
             <Route path="/student/tests" element={<StudentTestsPage />} />

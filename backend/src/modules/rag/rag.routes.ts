@@ -27,7 +27,7 @@ const queryLimiter = withTestBypass(
 );
 
 // Helpdesk knowledge is not organisation- or role-specific — any
-// authenticated Scientia user (student or teacher) can ask it questions.
+// authenticated Schoolhunt user (student or teacher) can ask it questions.
 router.post('/query', authenticate, queryLimiter, validate(queryKnowledgeSchema), RagController.queryKnowledge);
 router.get('/health', RagController.healthCheck);
 

@@ -61,6 +61,7 @@ export async function registerTestStudent(suffix = uniqueSuffix()): Promise<{
 export async function registerTestOrganisation(suffix = ''): Promise<{
   id: string;
   name: string;
+  slug: string;
 }> {
   const name = `${RUN_ID}org${suffix || uniqueSuffix()}`;
   const res = await request(app).post('/organisations/register').send({ name });
@@ -69,7 +70,7 @@ export async function registerTestOrganisation(suffix = ''): Promise<{
     throw new Error(`Organisation registration failed: ${JSON.stringify(res.body)}`);
   }
 
-  return { id: res.body.id, name: res.body.name };
+  return { id: res.body.id, name: res.body.name, slug: res.body.slug };
 }
 
 export async function registerTestTeacher(
@@ -102,7 +103,8 @@ export async function registerTestTeacher(
   }
 
   const cookie: string = (res.headers['set-cookie'] as unknown as string[] | undefined)?.[0] ?? '';
-  return { id: res.body.user.id, username, password, cookie };
+  // The stored login ID is <handle>@<school slug>, not the handle sent.
+  return { id: res.body.user.id, username: res.body.user.username, password, cookie };
 }
 
 export async function loginTestStudent(username: string, password: string): Promise<string> {

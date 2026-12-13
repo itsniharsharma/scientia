@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Container } from '../components/Container';
 import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import { ROUTES } from '../routes';
+import { BRAND } from '../config/brand';
 import { useAuthStore } from '../store/auth.store';
 import { logout } from '../lib/auth.api';
 
@@ -284,9 +285,9 @@ export function Navbar() {
           <Link to={ROUTES.HOME} className="flex items-center gap-2.5">
             <HexIcon />
             <span className="flex flex-col leading-tight">
-              <span className="text-xl font-bold text-brand-700 dark:text-brand-400">Scientia</span>
+              <span className="text-xl font-bold text-brand-700 dark:text-brand-400">{BRAND.name}</span>
               <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                Power of Knowledge
+                {BRAND.tagline}
               </span>
             </span>
           </Link>
@@ -294,6 +295,9 @@ export function Navbar() {
           {/* Desktop center links */}
           {!isAuthenticated && (
             <div className="hidden items-center gap-8 md:flex">
+              <NavLink to={ROUTES.INSTITUTES} active={pathname === ROUTES.INSTITUTES}>
+                Institutes
+              </NavLink>
               <NavLink to={ROUTES.ABOUT} active={pathname === ROUTES.ABOUT}>
                 About
               </NavLink>
@@ -365,6 +369,12 @@ export function Navbar() {
             <div className="flex flex-col gap-1 py-4">
               {!isAuthenticated ? (
                 <>
+                  <Link
+                    to={ROUTES.INSTITUTES}
+                    className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Institutes
+                  </Link>
                   <Link
                     to={ROUTES.ABOUT}
                     className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"

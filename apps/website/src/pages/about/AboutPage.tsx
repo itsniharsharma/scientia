@@ -3,12 +3,13 @@ import { Container } from '../../components/Container';
 import { Section } from '../../components/Section';
 import { Card } from '../../components/Card';
 import { ROUTES } from '../../routes';
+import { BRAND } from '../../config/brand';
 
 const values = [
   {
-    title: 'Academic Rigour',
+    title: 'Institutes First',
     description:
-      "We don't cut corners. Every concept is taught from first principles, with the depth and precision that competitive exams actually demand.",
+      "Each institute's teachers, students and results belong to that institute alone. We build the platform; you run your institute your way.",
     icon: (
       <svg
         width="24"
@@ -26,9 +27,9 @@ const values = [
     ),
   },
   {
-    title: 'Student First',
+    title: 'Fair Exams',
     description:
-      "Every feature is designed for the student's learning outcome, not for flashy metrics. If it doesn't help you score better, we don't build it.",
+      'Balanced question papers, a real exam timer and integrity tracking, so every student is tested on equal terms and every score can be trusted.',
     icon: (
       <svg
         width="24"
@@ -48,9 +49,9 @@ const values = [
     ),
   },
   {
-    title: 'Continuous Improvement',
+    title: 'Simple to Run',
     description:
-      'Our content evolves with exam trends. We analyse past papers, track student performance, and update our curriculum to stay one step ahead.',
+      `No IT team, installation or training needed. If you can use a phone, you can conduct an online exam on ${BRAND.name}.`,
     icon: (
       <svg
         width="24"
@@ -77,11 +78,11 @@ export function AboutPage() {
         <Container narrow>
           <div className="text-center">
             <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl dark:text-white">
-              About Scientia
+              About {BRAND.name}
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600 dark:text-slate-300">
-              We believe every student deserves access to structured, high-quality chemistry
-              education — regardless of where they live or what school they attend.
+              We believe every institute — from a large school to a one-room tuition centre —
+              deserves the same quality of exam tools as the biggest coaching chains.
             </p>
           </div>
         </Container>
@@ -96,22 +97,22 @@ export function AboutPage() {
                 Our Mission
               </h2>
               <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-                Chemistry is the foundation of JEE and NEET success — yet most students approach
-                it without structure. They jump between topics, solve random questions, and wonder
-                why their scores don't improve.
+                Most schools and coaching centres still run tests on paper: printing question
+                papers, checking answer sheets by hand and totalling marks in a register. It takes
+                days, and students get their results long after it could have helped them.
               </p>
               <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-                Scientia changes that. We've built a systematic, assessment-first approach that
-                takes you from NCERT basics to advanced problem-solving with clarity and
-                confidence. No guesswork. No scattered prep. Just a structured path that works.
+                {BRAND.name} changes that. Any institute can register, bring its teachers and
+                students on board, and conduct online exams that are scored the moment they end —
+                while keeping its own data completely separate from every other institute.
               </p>
             </div>
             <div className="flex flex-col gap-4">
               {[
-                { label: 'Founded', value: '2023' },
-                { label: 'Students Enrolled', value: '5,000+' },
-                { label: 'Questions in Bank', value: '10,000+' },
-                { label: 'Mock Tests Available', value: '500+' },
+                { label: 'Built for', value: 'Schools & Coaching' },
+                { label: 'Exam patterns', value: 'JEE · NEET' },
+                { label: 'Questions in bank', value: '1,600+' },
+                { label: 'Results', value: 'Instant' },
               ].map((item) => (
                 <div
                   key={item.label}
@@ -158,17 +159,17 @@ export function AboutPage() {
         <Container narrow>
           <div className="rounded-2xl bg-brand-700 px-8 py-12 text-center">
             <h2 className="text-2xl font-bold text-white lg:text-3xl">
-              Ready to start?
+              Ready to bring your institute online?
             </h2>
             <p className="mx-auto mt-3 max-w-md text-brand-200">
-              Join thousands of students already on the Scientia program.
+              Register your institute and conduct your first online test today.
             </p>
             <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
               <Link
                 to={ROUTES.SIGNUP}
                 className="inline-flex rounded-xl bg-white px-7 py-3.5 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50"
               >
-                Get Started Free
+                Register your institute
               </Link>
               <Link
                 to={ROUTES.CONTACT}

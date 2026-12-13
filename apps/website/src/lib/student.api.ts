@@ -1,5 +1,6 @@
 import { api } from './axios';
 import type { AttemptSummaryDto } from '../types/attempt';
+import type { CommunityInstituteDto, InstituteRefDto } from '../types/organisation';
 
 export interface StudentBatchDto {
   id: string;
@@ -8,6 +9,7 @@ export interface StudentBatchDto {
   studentCount: number;
   testCount: number;
   joinedAt: string;
+  institute: InstituteRefDto | null;
 }
 
 export interface StudentBatchDetailDto extends StudentBatchDto {}
@@ -41,4 +43,20 @@ export async function getStudentProfile(): Promise<StudentProfileDto> {
 export async function listStudentAttempts(): Promise<AttemptSummaryDto[]> {
   const res = await api.get<AttemptSummaryDto[]>('/student/attempts');
   return res.data;
+}
+
+// ─── Join Community ─────────────────────────────────────────────────────────
+
+export async function listCommunityInstitutes(): Promise<CommunityInstituteDto[]> {
+  const res = await api.get<CommunityInstituteDto[]>('/student/institutes');
+  return res.data;
+}
+
+export async function joinInstitute(organisationId: string): Promise<CommunityInstituteDto> {
+  const res = await api.put<CommunityInstituteDto>(`/student/institutes/${organisationId}/membership`);
+  return res.data;
+}
+
+export async function leaveInstitute(organisationId: string): Promise<void> {
+  await api.delete(`/student/institutes/${organisationId}/membership`);
 }

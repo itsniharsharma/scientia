@@ -32,7 +32,7 @@ export function ChatComposer({ onSubmit, disabled }: { onSubmit: (value: string)
         onKeyDown={handleKeyDown}
         placeholder="Ask a question..."
         rows={1}
-        aria-label="Ask the Scientia Helpdesk a question"
+        aria-label="Ask the Schoolhunt Helpdesk a question"
         className="max-h-24 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-700 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-brand-500"
       />
       <button

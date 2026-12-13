@@ -18,10 +18,14 @@ router.get('/batches/:batchId', StudentController.getBatch);
 router.get('/profile', StudentController.getProfile);
 router.get('/attempts', StudentController.listAttempts);
 
-// Organisation assignments — READ ONLY. Students can view which
-// organisations they belong to but there is deliberately no write route
-// here: self-assignment, self-removal, and switching organisations are not
-// possible because no such endpoint exists under this STUDENT-only router.
+// Institutes the student is enrolled in (Profile page).
 router.get('/organisations', StudentController.listMyOrganisations);
+
+// Join Community — a student can only ever enrol or unenrol THEMSELVES:
+// the student id comes from the session, never the request. PUT/DELETE are
+// idempotent: joining twice or leaving twice is not an error.
+router.get('/institutes', StudentController.listInstitutes);
+router.put('/institutes/:organisationId/membership', StudentController.joinInstitute);
+router.delete('/institutes/:organisationId/membership', StudentController.leaveInstitute);
 
 export default router;

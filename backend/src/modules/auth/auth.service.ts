@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ConflictError, NotFoundError, UnauthorizedError } from '../../shared/errors';
+import { buildTeacherUsername } from '../organisations/school-handle';
 import type {
   RegisterStudentInput,
   RegisterTeacherInput,
@@ -128,7 +129,6 @@ export async function registerStudent(
 export async function registerTeacher(
   data: RegisterTeacherInput,
 ): Promise<AuthResponse<TeacherDto>> {
-  const normalizedUsername = data.username.toLowerCase();
   const fullName = `${data.firstName.trim()} ${data.lastName.trim()}`.trim();
 
   // The organisation must already exist — a teacher can never fabricate one
@@ -142,6 +142,9 @@ export async function registerTeacher(
     throw new NotFoundError('School not found');
   }
 
+  // Login ID = the handle the teacher chose + their school's slug.
+  const normalizedUsername = buildTeacherUsername(data.username, organisation.slug);
+
   const [usernameConflict, fieldConflict] = await Promise.all([
     prisma.username.findUnique({ where: { username: normalizedUsername } }),
     prisma.teacher.findFirst({
@@ -150,7 +153,7 @@ export async function registerTeacher(
   ]);
 
   if (usernameConflict) {
-    throw new ConflictError('This username is already taken');
+    throw new ConflictError(`The username ${normalizedUsername} is already taken`);
   }
   if (fieldConflict) {
     if (fieldConflict.phone === data.phone) {
@@ -169,6 +172,9 @@ export async function registerTeacher(
       const created = await tx.teacher.create({
         data: {
           username: normalizedUsername,
+          // FK + CHECK in the DB: the school in the username must exist
+          // and match this column (migration 20261213120000_add_school_handles).
+          schoolSlug: organisation.slug,
           password: hashedPassword,
           fullName,
           phone: data.phone,

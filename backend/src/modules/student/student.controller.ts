@@ -1,6 +1,30 @@
 import { Request, Response, NextFunction } from 'express';
 import * as StudentService from './student.service';
 import * as OrganisationsService from '../organisations/organisations.service';
+import * as CommunityService from './community.service';
+
+// ─── Join Community ───────────────────────────────────────────────────────────
+// The student is always req.user (verified session); :organisationId is
+// validated against the database inside the service.
+
+export async function listInstitutes(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await CommunityService.listCommunityInstitutes(req.user!.userId));
+  } catch (err) { next(err); }
+}
+
+export async function joinInstitute(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await CommunityService.joinInstitute(req.user!.userId, req.params.organisationId));
+  } catch (err) { next(err); }
+}
+
+export async function leaveInstitute(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    await CommunityService.leaveInstitute(req.user!.userId, req.params.organisationId);
+    res.status(204).end();
+  } catch (err) { next(err); }
+}
 
 export async function listBatches(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {

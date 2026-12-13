@@ -1,5 +1,16 @@
 import { api } from './axios';
-import type { OrganisationDto, OrganisationMembershipDto, StudentOrganisationDto } from '../types/organisation';
+import type {
+  InstituteDirectoryEntryDto,
+  OrganisationDto,
+  OrganisationMembershipDto,
+  StudentOrganisationDto,
+} from '../types/organisation';
+
+/** Public directory of every institute (no login needed). */
+export async function listInstituteDirectory(): Promise<InstituteDirectoryEntryDto[]> {
+  const res = await api.get('/organisations/directory');
+  return res.data;
+}
 
 // Public — populates the teacher-signup dropdown and the organisation
 // registration confirmation. No authentication required.

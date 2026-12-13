@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Container } from '../../components/Container';
 import { Section } from '../../components/Section';
 import { Button } from '../../components/Button';
+import { BRAND } from '../../config/brand';
 
 const schema = z.object({
   name: z.string().min(2, 'Please enter your full name'),
@@ -15,11 +16,12 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 
+// Only channels Schoolhunt actually has are listed — set them in config/brand.ts.
 const contactInfo = [
-  {
+  BRAND.contact.email && {
     label: 'Email',
-    value: 'info@scientia.in',
-    href: 'mailto:info@scientia.in',
+    value: BRAND.contact.email,
+    href: `mailto:${BRAND.contact.email}`,
     icon: (
       <svg
         width="20"
@@ -36,10 +38,10 @@ const contactInfo = [
       </svg>
     ),
   },
-  {
+  BRAND.contact.phone && {
     label: 'Phone',
-    value: '+91 98765 43210',
-    href: 'tel:+919876543210',
+    value: BRAND.contact.phone,
+    href: `tel:${BRAND.contact.phone.replace(/\s/g, '')}`,
     icon: (
       <svg
         width="20"
@@ -55,47 +57,7 @@ const contactInfo = [
       </svg>
     ),
   },
-  {
-    label: 'Address',
-    value: 'Chemistry Excellence Centre, Kota, Rajasthan 324005',
-    href: null,
-    icon: (
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M10 2C6.686 2 4 4.686 4 8c0 4.418 6 10 6 10s6-5.582 6-10c0-3.314-2.686-6-6-6z" />
-        <circle cx="10" cy="8" r="2" />
-      </svg>
-    ),
-  },
-  {
-    label: 'Hours',
-    value: 'Monday – Saturday, 9:00 AM – 6:00 PM IST',
-    href: null,
-    icon: (
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <circle cx="10" cy="10" r="8" />
-        <path d="M10 6v4l3 3" />
-      </svg>
-    ),
-  },
-];
+].filter((c): c is Exclude<typeof c, null | ''> => Boolean(c));
 
 export function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
@@ -120,8 +82,8 @@ export function ContactPage() {
               Get in Touch
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-slate-600 dark:text-slate-300">
-              Have a question about our program? Want to enrol or talk to a teacher? We'd love
-              to hear from you.
+              Have a question about {BRAND.name}, or want help bringing your institute on board?
+              We'd love to hear from you.
             </p>
           </div>
         </Container>
@@ -168,7 +130,7 @@ export function ContactPage() {
                     <input
                       {...register('subject')}
                       type="text"
-                      placeholder="Question about the chemistry program"
+                      placeholder="Registering my institute"
                       className={inputClass(!!errors.subject)}
                     />
                   </FormField>
@@ -191,7 +153,9 @@ export function ContactPage() {
             <div>
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">Contact Information</h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Reach out via any of the channels below and our team will respond promptly.
+                {contactInfo.length > 0
+                  ? 'Reach out via any of the channels below and our team will respond promptly.'
+                  : 'Send us a message using the form and our team will get back to you.'}
               </p>
               <ul className="mt-8 flex flex-col gap-6">
                 {contactInfo.map((item) => (
