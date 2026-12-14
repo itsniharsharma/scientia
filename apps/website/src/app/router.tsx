@@ -47,8 +47,8 @@ const StudentProfilePage   = lazy(() => import('../pages/student/StudentProfileP
 
 function PageLoader() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50">
-      <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-brand-700" />
+    <div className="flex min-h-screen items-center justify-center bg-ink-50">
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-ink-200 border-t-brand-700" />
     </div>
   );
 }

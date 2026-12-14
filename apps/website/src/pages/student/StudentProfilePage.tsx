@@ -23,7 +23,7 @@ export default function StudentProfilePage() {
 
   if (error || !data) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+      <div className="notice notice-error">
         Failed to load profile.
       </div>
     );
@@ -38,58 +38,56 @@ export default function StudentProfilePage() {
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-6 text-2xl font-bold text-slate-900 dark:text-white">Profile</h1>
+      <h1 className="page-title mb-6">Profile</h1>
 
-      <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
-        <div className="flex items-center gap-4 pb-5 border-b border-slate-100 dark:border-slate-700">
+      <div className="card p-6">
+        <div className="flex items-center gap-4 pb-5 border-b border-ink-100 dark:border-ink-700">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-xl font-bold text-white dark:bg-brand-600">
             {initial}
           </div>
           <div>
-            <p className="text-lg font-bold text-slate-900 dark:text-white">{data.fullName}</p>
-            <span className="inline-block rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-400">
-              {data.role}
-            </span>
+            <p className="font-display text-lg font-bold text-ink-900 dark:text-white">{data.fullName}</p>
+            <p className="text-sm text-ink-500 dark:text-ink-400">Student · @{data.username}</p>
           </div>
         </div>
 
         <dl className="mt-4 space-y-3">
           <div className="flex justify-between">
-            <dt className="text-sm text-slate-500 dark:text-slate-400">Username</dt>
-            <dd className="text-sm font-medium text-slate-800 dark:text-slate-100">{data.username}</dd>
+            <dt className="text-sm text-ink-500 dark:text-ink-400">Username</dt>
+            <dd className="text-sm font-medium text-ink-800 dark:text-ink-100">{data.username}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-sm text-slate-500 dark:text-slate-400">Full Name</dt>
-            <dd className="text-sm font-medium text-slate-800 dark:text-slate-100">{data.fullName}</dd>
+            <dt className="text-sm text-ink-500 dark:text-ink-400">Full Name</dt>
+            <dd className="text-sm font-medium text-ink-800 dark:text-ink-100">{data.fullName}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-sm text-slate-500 dark:text-slate-400">Phone</dt>
-            <dd className="text-sm font-medium text-slate-800 dark:text-slate-100">{data.phone}</dd>
+            <dt className="text-sm text-ink-500 dark:text-ink-400">Phone</dt>
+            <dd className="text-sm font-medium text-ink-800 dark:text-ink-100">{data.phone}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-sm text-slate-500 dark:text-slate-400">Role</dt>
-            <dd className="text-sm font-medium text-slate-800 dark:text-slate-100">{data.role}</dd>
+            <dt className="text-sm text-ink-500 dark:text-ink-400">Role</dt>
+            <dd className="text-sm font-medium text-ink-800 dark:text-ink-100">{data.role.charAt(0) + data.role.slice(1).toLowerCase()}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-sm text-slate-500 dark:text-slate-400">Member since</dt>
-            <dd className="text-sm font-medium text-slate-800 dark:text-slate-100">{joined}</dd>
+            <dt className="text-sm text-ink-500 dark:text-ink-400">Member since</dt>
+            <dd className="text-sm font-medium text-ink-800 dark:text-ink-100">{joined}</dd>
           </div>
         </dl>
       </div>
 
-      <div className="mt-6 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
-        <h2 className="mb-1 text-base font-semibold text-slate-900 dark:text-white">Enrolled Schools</h2>
-        <p className="mb-3 text-xs text-slate-400 dark:text-slate-500">
+      <div className="card mt-6 p-6">
+        <h2 className="section-title mb-1">Enrolled Schools</h2>
+        <p className="mb-3 text-xs text-ink-400 dark:text-ink-500">
           Assigned by your teacher. Contact them to change your school.
         </p>
         {organisations.length === 0 ? (
-          <p className="py-4 text-center text-sm text-slate-400 dark:text-slate-500">
+          <p className="py-4 text-center text-sm text-ink-400 dark:text-ink-500">
             You are not part of any school yet.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+          <ul className="divide-y divide-ink-100 dark:divide-ink-700">
             {organisations.map((org) => (
-              <li key={org.organisationId} className="py-2.5 text-sm font-medium text-slate-800 dark:text-slate-100">
+              <li key={org.organisationId} className="py-2.5 text-sm font-medium text-ink-800 dark:text-ink-100">
                 {org.organisationName}
               </li>
             ))}

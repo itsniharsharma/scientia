@@ -49,19 +49,24 @@ export function TeacherLoginPage() {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-6 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
+    <div className="">
       <div className="mb-8">
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-          Teacher Portal
+        <div className="mb-8 grid grid-cols-2 rounded-lg bg-ink-100 p-1 text-sm font-semibold dark:bg-ink-900">
+          <Link to={ROUTES.STUDENT_LOGIN} className={`rounded-md py-2 text-center transition-colors ${'text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-white'}`}>
+            Student
+          </Link>
+          <Link to={ROUTES.TEACHER_LOGIN} className={`rounded-md py-2 text-center transition-colors ${'bg-white text-ink-900 shadow-card dark:bg-ink-700 dark:text-white'}`}>
+            Teacher
+          </Link>
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Teacher sign in</h1>
-        <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-          Access your class dashboard, monitor student progress, and manage assessments.
+        <h1 className="font-display text-[28px] font-extrabold tracking-tight text-ink-900 dark:text-white">Welcome back</h1>
+        <p className="mt-2 text-[15px] text-ink-500 dark:text-ink-400">
+          Sign in with your school login, like priya@yourschool.
         </p>
       </div>
 
       {serverError && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+        <div role="alert" className="notice notice-error mb-5">
           {serverError}
         </div>
       )}
@@ -81,9 +86,7 @@ export function TeacherLoginPage() {
           label={
             <div className="flex items-center justify-between">
               <span>Password</span>
-              <a href="#" className="text-xs font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300">
-                Forgot password?
-              </a>
+              <span className="text-xs font-medium text-ink-400 dark:text-ink-500">Forgot it? Ask your school admin</span>
             </div>
           }
           error={errors.password?.message}
@@ -98,34 +101,18 @@ export function TeacherLoginPage() {
         </FormField>
 
         <Button type="submit" size="lg" loading={isSubmitting} className="w-full mt-1">
-          Sign In to Dashboard
+          Sign in
         </Button>
 
         {isSlow && (
-          <p role="status" className="text-center text-xs text-slate-500 dark:text-slate-400">
+          <p role="status" className="text-center text-xs text-ink-500 dark:text-ink-400">
             Waking up the server — the first sign-in after a quiet period can take up to a minute.
           </p>
         )}
       </form>
 
-      <p className="mt-8 text-center text-xs text-slate-400 dark:text-slate-500">
-        Are you a student?{' '}
-        <Link
-          to={ROUTES.STUDENT_LOGIN}
-          className="font-semibold text-slate-600 hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-400"
-        >
-          Student login →
-        </Link>
-      </p>
-
-      <p className="mt-3 text-center text-xs text-slate-400 dark:text-slate-500">
-        Need a teacher account?{' '}
-        <Link
-          to={ROUTES.CONTACT}
-          className="font-semibold text-slate-600 hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-400"
-        >
-          Contact us
-        </Link>
+      <p className="mt-8 text-sm text-ink-500 dark:text-ink-400">
+        New teacher? <Link to={ROUTES.SIGNUP} className="link">Create your account</Link>
       </p>
     </div>
   );
@@ -142,21 +129,13 @@ function FormField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-medium text-slate-700 dark:text-slate-200">{label}</label>
+      <label className="text-[13px] font-semibold text-ink-700 dark:text-ink-200">{label}</label>
       {children}
-      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
     </div>
   );
 }
 
 function inputClass(hasError: boolean) {
-  return [
-    'w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 outline-none dark:text-white',
-    'placeholder:text-slate-400 dark:placeholder:text-slate-500',
-    'focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 dark:focus:ring-brand-500 dark:focus:ring-offset-slate-800',
-    'transition-colors duration-150',
-    hasError
-      ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/30'
-      : 'border-slate-200 bg-white focus:border-brand-400 dark:border-slate-700 dark:bg-slate-900 dark:focus:border-brand-500',
-  ].join(' ');
+  return hasError ? 'input input-error' : 'input';
 }

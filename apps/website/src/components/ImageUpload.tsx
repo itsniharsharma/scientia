@@ -49,14 +49,14 @@ function ImageUpload({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{label}</span>
+      <span className="text-sm font-medium text-ink-700 dark:text-ink-200">{label}</span>
 
       {value && !uploading && (
         <div className="relative w-fit">
           <img
             src={value}
             alt={label}
-            className="h-24 w-auto rounded-md border border-slate-200 bg-slate-50 object-contain dark:border-slate-700"
+            className="h-24 w-auto rounded-md border border-ink-200 bg-ink-50 object-contain dark:border-ink-700"
           />
           <button
             type="button"
@@ -79,7 +79,7 @@ function ImageUpload({
       )}
 
       {uploading ? (
-        <div className="flex w-fit items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+        <div className="flex w-fit items-center gap-2 rounded-md border border-ink-200 bg-ink-50 px-3 py-2 text-sm text-ink-500 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-400">
           <svg
             className="h-4 w-4 animate-spin text-brand-700 dark:text-brand-400"
             xmlns="http://www.w3.org/2000/svg"
@@ -108,8 +108,8 @@ function ImageUpload({
               'flex w-fit items-center gap-2 rounded-md border px-3 py-2 text-sm',
               'transition-colors focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-1',
               value
-                ? 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                : 'border-dashed border-slate-300 bg-white text-slate-500 hover:border-slate-400 hover:text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400 dark:hover:border-slate-500 dark:hover:text-slate-200',
+                ? 'border-ink-300 bg-white text-ink-600 hover:bg-ink-50 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700'
+                : 'border-dashed border-ink-300 bg-white text-ink-500 hover:border-ink-400 hover:text-ink-700 dark:border-ink-600 dark:bg-ink-800 dark:text-ink-400 dark:hover:border-ink-500 dark:hover:text-ink-200',
             ].join(' ')}
           >
             <svg

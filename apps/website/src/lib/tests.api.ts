@@ -131,11 +131,6 @@ export async function getReplacementPool(testId: string): Promise<ReplacementPoo
   return res.data;
 }
 
-/** Give one student extra time; reopens a finished attempt (its score is cleared until it closes again). */
-export async function extendAttempt(testId: string, attemptId: string, minutes: number): Promise<void> {
-  await api.post(`/tests/${testId}/attempts/${attemptId}/extend`, { minutes });
-}
-
 export async function getTestAnalytics(testId: string): Promise<TestAnalyticsDto> {
   const res = await api.get<TestAnalyticsDto>(`/tests/${testId}/analytics`);
   return res.data;

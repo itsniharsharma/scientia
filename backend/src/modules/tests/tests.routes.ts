@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import {
-  extendAttemptSchema,
   generateTestSchema,
   updateTestSchema,
   updateTestQuestionSchema,
@@ -30,13 +29,6 @@ router.get('/:testId/replacement-pool', TestsController.getReplacementPool);
 
 // Analytics
 router.get('/:testId/analytics', TestsController.getTestAnalytics);
-
-// Give one student extra time (reopens a finished attempt; answers are kept).
-router.post(
-  '/:testId/attempts/:attemptId/extend',
-  validate(extendAttemptSchema),
-  TestsController.extendAttempt,
-);
 
 // TestQuestion operations
 // Specific named sub-routes BEFORE parameterised /:questionId

@@ -522,52 +522,6 @@ export async function submitAttempt(
   return toAttemptDto(finalAttempt, deadline);
 }
 
-// ─── Teacher: extra time / reopen ─────────────────────────────────────────────
-
-/**
- * Gives one student more time. An open attempt gets `minutes` added to its
- * deadline (or to now, if that is later); a finished one is reopened with
- * `minutes` from now — the student's saved answers are kept, and the
- * attempt is re-scored when they submit again.
- */
-export async function extendAttempt(
-  teacherId: string,
-  testId: string,
-  attemptId: string,
-  minutes: number,
-): Promise<{ attemptId: string; status: 'IN_PROGRESS'; deadline: string }> {
-  const attempt = await prisma.attempt.findFirst({
-    where: { id: attemptId, testId },
-    include: { test: { select: { teacherId: true, scheduledAt: true, durationMinutes: true } } },
-  });
-  if (!attempt) throw new NotFoundError('Attempt not found');
-  if (attempt.test.teacherId !== teacherId) throw new ForbiddenError('You do not own this test');
-
-  const now = Date.now();
-  const current = attemptDeadline(attempt, attempt.test).getTime();
-  const base = attempt.status === 'IN_PROGRESS' ? Math.max(current, now) : now;
-  const deadline = new Date(base + minutes * 60_000);
-
-  await prisma.$transaction([
-    prisma.attempt.update({
-      where: { id: attemptId },
-      data: {
-        deadlineOverride: deadline,
-        status: 'IN_PROGRESS',
-        submittedAt: null,
-        score: null,
-        correctCount: null,
-        wrongCount: null,
-        unattemptedCount: null,
-      },
-    }),
-    prisma.response.updateMany({ where: { attemptId }, data: { isCorrect: null } }),
-  ]);
-
-  await invalidate(CACHE_KEYS.analytics(testId), CACHE_KEYS.studentDashboard(attempt.studentId));
-  return { attemptId, status: 'IN_PROGRESS', deadline: deadline.toISOString() };
-}
-
 // ─── Attempt Review ───────────────────────────────────────────────────────────
 
 export async function getAttemptReview(attemptId: string, studentId: string) {

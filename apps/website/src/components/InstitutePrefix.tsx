@@ -12,7 +12,7 @@ export function InstitutePrefix({ institute }: { institute: InstituteRefDto | nu
       <span title={institute.name} className="font-semibold text-brand-700 dark:text-brand-400">
         @{institute.slug}
       </span>
-      <span className="mx-1.5 font-normal text-slate-300 dark:text-slate-600">/</span>
+      <span className="mx-1.5 font-normal text-ink-300 dark:text-ink-600">/</span>
     </>
   );
 }

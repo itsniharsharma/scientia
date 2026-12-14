@@ -5,6 +5,8 @@ import { listScheduledTests, startAttempt, apiErrorCode, apiErrorDetails } from 
 import { getApiErrorMessage } from '../../lib/api-error';
 import { ROUTES } from '../../routes';
 import { InstitutePrefix } from '../../components/InstitutePrefix';
+import { Icon } from '../../components/ui/Icon';
+import { EmptyState, LoadingState } from '../../components/ui/EmptyState';
 
 export function InstructionsPage() {
   const { testId } = useParams<{ testId: string }>();
@@ -37,35 +39,34 @@ export function InstructionsPage() {
     },
   });
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20 text-slate-400 text-sm dark:text-slate-500">
-        Loading...
-      </div>
-    );
-  }
+  if (isLoading) return <LoadingState label="Loading test" />;
 
   if (!test) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
-        This test is not available — it may have ended, or it isn't scheduled for you.{' '}
-        <Link to={ROUTES.STUDENT_RECENT_TESTS} className="underline">
-          See your results
-        </Link>
+      <div className="mx-auto max-w-xl">
+        <EmptyState
+          icon="clipboard"
+          title="This test isn’t available"
+          body="It may have ended, or it isn’t scheduled for your batch."
+          action={<Link to={ROUTES.STUDENT_RECENT_TESTS} className="btn btn-secondary">See your results</Link>}
+        />
       </div>
     );
   }
 
   if ((test.attemptStatus === 'SUBMITTED' || test.attemptStatus === 'EXPIRED') && test.attemptId) {
     return (
-      <div className="mx-auto max-w-xl text-center py-20">
-        <p className="text-lg font-semibold text-slate-800 dark:text-slate-100">You have already finished this test.</p>
-        <button
-          onClick={() => navigate(ROUTES.STUDENT_RESULT(test.attemptId!))}
-          className="mt-4 rounded-xl bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-700"
-        >
-          View Result
-        </button>
+      <div className="mx-auto max-w-xl">
+        <EmptyState
+          icon="checkCircle"
+          title="You’ve finished this test"
+          body="Your score and answers are on the result page."
+          action={
+            <button onClick={() => navigate(ROUTES.STUDENT_RESULT(test.attemptId!))} className="btn btn-primary">
+              View result
+            </button>
+          }
+        />
       </div>
     );
   }
@@ -78,154 +79,127 @@ export function InstructionsPage() {
   const late = !notYet && minutesLeft < test.durationMinutes;
   const timeOfDay = (ms: number) =>
     new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  const dateLabel = new Date(startsAt).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   const wrongMark = test.marksWrong === 0 ? '0' : `−${Math.abs(test.marksWrong)}`;
 
+  const rules = [
+    `The test closes at ${timeOfDay(endsAt)} for everyone, whenever you start. The timer can’t be paused.`,
+    'Answers save automatically as you go.',
+    'If your connection drops, answers stay on this device and are sent when you’re back online. Refreshing or reopening the test picks up where you left off.',
+    'The test submits itself when the timer reaches zero.',
+    'You can mark questions for review and come back to them before submitting.',
+  ];
+
   return (
-    <div className="mx-auto max-w-2xl">
-      <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-950/40 dark:text-brand-400">
-            Examination Instructions
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white"><InstitutePrefix institute={test.institute} />{test.name}</h1>
+    <div className="mx-auto max-w-3xl">
+      <Link to={ROUTES.STUDENT_UPCOMING_TESTS} className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-white">
+        <Icon name="arrowLeft" size={16} /> Tests
+      </Link>
+
+      <div className="card overflow-hidden">
+        <div className="border-b border-ink-100 px-6 py-6 sm:px-8 dark:border-ink-800">
+          <p className="eyebrow">Instructions</p>
+          <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink-950 sm:text-[28px] dark:text-white">
+            <InstitutePrefix institute={test.institute} />{test.name}
+          </h1>
+          <dl className="mt-5 grid grid-cols-3 divide-x divide-ink-100 rounded-xl border border-ink-100 dark:divide-ink-800 dark:border-ink-800">
+            <Fact label="Questions" value={String(test.questionCount)} />
+            <Fact label="Duration" value={`${test.durationMinutes} min`} />
+            <Fact label="Date" value={dateLabel} />
+          </dl>
         </div>
 
-        {/* Test Info */}
-        <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <InfoCard
-            icon="📝"
-            label="Questions"
-            value={String(test.questionCount)}
-          />
-          <InfoCard
-            icon="⏱"
-            label="Duration"
-            value={`${test.durationMinutes} min`}
-          />
-          <InfoCard
-            icon="📅"
-            label="Scheduled"
-            value={new Date(test.scheduledAt).toLocaleDateString('en-IN', {
-              day: 'numeric',
-              month: 'short',
-            })}
-          />
+        <div className="grid gap-8 px-6 py-6 sm:px-8 sm:py-8 md:grid-cols-[200px_1fr]">
+          <section>
+            <h2 className="eyebrow">Marking</h2>
+            <dl className="mt-3 space-y-2.5 text-sm">
+              <Mark label="Correct" value={`+${test.marksCorrect}`} tone="text-brand-700 dark:text-brand-400" />
+              <Mark label="Wrong" value={wrongMark} tone="text-red-600 dark:text-red-400" />
+              <Mark label="Not answered" value="0" tone="text-ink-500 dark:text-ink-400" />
+            </dl>
+            {test.multiPartial && (
+              <p className="mt-3 text-xs leading-relaxed text-ink-500 dark:text-ink-400">
+                Multi-correct: each correct option picked earns +1, if no wrong option is picked.
+              </p>
+            )}
+          </section>
+
+          <section>
+            <h2 className="eyebrow">Before you begin</h2>
+            <ol className="mt-3 space-y-3 text-sm leading-relaxed text-ink-700 dark:text-ink-300">
+              {rules.map((r, i) => (
+                <li key={i} className="flex gap-3">
+                  <span className="tabular mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink-100 text-[11px] font-semibold text-ink-600 dark:bg-ink-800 dark:text-ink-300">
+                    {i + 1}
+                  </span>
+                  {r}
+                </li>
+              ))}
+            </ol>
+            <div className="mt-5 flex gap-3 rounded-xl border border-red-200 bg-red-50/60 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300">
+              <Icon name="shield" size={18} className="mt-0.5 shrink-0" />
+              <p>
+                Stay on the exam screen until you submit. Leaving it for more than a few seconds (switching tabs or
+                apps, closing the page) or taking a screenshot is recorded and shown to your teacher.
+              </p>
+            </div>
+          </section>
         </div>
 
-        {/* Marking Scheme */}
-        <div className="mb-8">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Marking Scheme
-          </h2>
-          <div className="grid grid-cols-3 gap-3">
-            <MarkCard color="green" label="Correct Answer" value={`+${test.marksCorrect}`} />
-            <MarkCard color="red" label="Wrong Answer" value={wrongMark} />
-            <MarkCard color="slate" label="Unattempted" value="0" />
-          </div>
-          {test.multiPartial && (
-            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-              Multi-correct questions: picking some of the correct options (and no wrong one) earns +1 for each.
-            </p>
+        <div className="border-t border-ink-100 bg-ink-50/60 px-6 py-5 sm:px-8 dark:border-ink-800 dark:bg-ink-900/40">
+          {late && !isResume && (
+            <div className="notice notice-warn mb-4">
+              This test opened at {timeOfDay(startsAt)} and closes at {timeOfDay(endsAt)}. If you start now you’ll have
+              about <strong>{minutesLeft} min</strong>, not the full {test.durationMinutes}.
+            </div>
           )}
-        </div>
-
-        {/* Rules */}
-        <div className="mb-8 rounded-xl bg-slate-50 p-5 dark:bg-slate-900/60">
-          <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-200">Important Rules</h2>
-          <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
-            <li className="flex gap-2">
-              <span className="text-slate-400 shrink-0 dark:text-slate-500">•</span>
-              The test ends at {timeOfDay(endsAt)} for everyone, whenever you start. The timer cannot be paused.
-            </li>
-            <li className="flex gap-2">
-              <span className="text-slate-400 shrink-0 dark:text-slate-500">•</span>
-              Your answers are saved automatically as you go.
-            </li>
-            <li className="flex gap-2">
-              <span className="text-slate-400 shrink-0 dark:text-slate-500">•</span>
-              If you lose connection, your answers are kept on this device and sent when you're back online.
-              If you refresh or reopen the test, you continue where you left off.
-            </li>
-            <li className="flex gap-2">
-              <span className="text-slate-400 shrink-0 dark:text-slate-500">•</span>
-              The test auto-submits when the timer reaches zero.
-            </li>
-            <li className="flex gap-2">
-              <span className="text-slate-400 shrink-0 dark:text-slate-500">•</span>
-              You can mark questions for review and return to them before submitting.
-            </li>
-            <li className="flex gap-2 font-medium text-red-700 dark:text-red-400">
-              <span className="shrink-0">⚑</span>
-              Stay on the exam screen until you submit. Leaving it for more than a few seconds
-              (switching tabs or apps, closing the page) or taking a screenshot is recorded and
-              shown to your teacher.
-            </li>
-          </ul>
-        </div>
-
-        {late && !isResume && (
-          <div className="mb-4 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-900 dark:bg-yellow-950/30 dark:text-yellow-300">
-            This test started at {timeOfDay(startsAt)} and ends at {timeOfDay(endsAt)}. If you start now you will have
-            about <strong>{minutesLeft} min</strong>, not the full {test.durationMinutes}.
+          {error && (
+            <div role="alert" className="notice notice-error mb-4">
+              {error}
+            </div>
+          )}
+          <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-center text-xs text-ink-500 sm:text-left dark:text-ink-400">
+              {notYet ? `Opens at ${timeOfDay(startsAt)}` : `Closes at ${timeOfDay(endsAt)}`}
+            </p>
+            <button
+              onClick={() => {
+                setError(null);
+                startMutation.mutate();
+              }}
+              disabled={startMutation.isPending || notYet}
+              className="btn btn-primary btn-lg sm:min-w-[220px]"
+            >
+              {startMutation.isPending
+                ? 'Starting…'
+                : notYet
+                  ? `Starts in ${countdown(startsAt - now)}`
+                  : isResume
+                    ? 'Resume exam'
+                    : 'Start exam'}
+              {!startMutation.isPending && !notYet && <Icon name="arrowRight" size={18} />}
+            </button>
           </div>
-        )}
-
-        {error && (
-          <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
-            {error}
-          </div>
-        )}
-
-        <button
-          onClick={() => {
-            setError(null);
-            startMutation.mutate();
-          }}
-          disabled={startMutation.isPending || notYet}
-          className="w-full rounded-xl bg-brand-700 py-3 text-sm font-semibold text-white hover:bg-brand-800 transition-colors disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700"
-        >
-          {startMutation.isPending
-            ? 'Starting...'
-            : notYet
-              ? `Starts in ${countdown(startsAt - now)}`
-              : isResume
-                ? 'Resume Exam'
-                : 'Start Exam'}
-        </button>
+        </div>
       </div>
     </div>
   );
 }
 
-function InfoCard({ icon, label, value }: { icon: string; label: string; value: string }) {
+function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-center dark:border-slate-700 dark:bg-slate-900/60">
-      <div className="text-2xl mb-1">{icon}</div>
-      <p className="text-lg font-bold text-slate-900 dark:text-white">{value}</p>
-      <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
+    <div className="px-3 py-3 sm:px-4">
+      <dt className="text-xs text-ink-500 dark:text-ink-400">{label}</dt>
+      <dd className="tabular mt-0.5 truncate font-display text-base font-bold text-ink-900 sm:text-lg dark:text-white">{value}</dd>
     </div>
   );
 }
 
-function MarkCard({
-  color,
-  label,
-  value,
-}: {
-  color: 'green' | 'red' | 'slate';
-  label: string;
-  value: string;
-}) {
-  const colorMap = {
-    green: 'bg-green-50 text-green-700 border-green-100 dark:bg-green-950/30 dark:text-green-400 dark:border-green-900',
-    red: 'bg-red-50 text-red-600 border-red-100 dark:bg-red-950/30 dark:text-red-400 dark:border-red-900',
-    slate: 'bg-slate-50 text-slate-500 border-slate-100 dark:bg-slate-900/60 dark:text-slate-400 dark:border-slate-700',
-  };
+function Mark({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (
-    <div className={`rounded-xl border p-4 text-center ${colorMap[color]}`}>
-      <p className="text-2xl font-bold">{value}</p>
-      <p className="mt-1 text-xs">{label}</p>
+    <div className="flex items-baseline justify-between border-b border-dashed border-ink-200 pb-2 last:border-0 dark:border-ink-800">
+      <dt className="text-ink-600 dark:text-ink-400">{label}</dt>
+      <dd className={`tabular font-display text-lg font-bold ${tone}`}>{value}</dd>
     </div>
   );
 }

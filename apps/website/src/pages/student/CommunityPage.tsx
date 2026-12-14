@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { listCommunityInstitutes, joinInstitute, leaveInstitute } from '../../lib/student.api';
 import { getApiErrorMessage } from '../../lib/api-error';
 import { InstituteCard } from '../../components/InstituteCard';
+import { Icon } from '../../components/ui/Icon';
 import type { CommunityInstituteDto } from '../../types/organisation';
 
 // Everything on the student side that depends on which institutes they are in.
@@ -44,8 +45,8 @@ export default function CommunityPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Join Community</h1>
-        <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+        <h1 className="page-title">Institutes</h1>
+        <p className="page-subtitle max-w-2xl">
           Join the schools and coaching institutes you study with. Their batches and tests appear on your dashboard,
           marked with the institute's @id.
           {joinedCount > 0 && ` You're in ${joinedCount} institute${joinedCount === 1 ? '' : 's'}.`}
@@ -53,7 +54,7 @@ export default function CommunityPage() {
       </div>
 
       {error && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+        <div className="notice notice-error mb-5">
           {error}
         </div>
       )}
@@ -63,12 +64,12 @@ export default function CommunityPage() {
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-700 border-t-transparent" />
         </div>
       ) : isError ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+        <div className="notice notice-error">
           Failed to load institutes.
         </div>
       ) : institutes.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-slate-200 py-16 text-center dark:border-slate-700">
-          <p className="text-sm text-slate-500 dark:text-slate-400">No institutes have registered yet.</p>
+        <div className="rounded-xl border border-dashed border-ink-200 py-16 text-center dark:border-ink-700 bg-white dark:bg-ink-900/40">
+          <p className="text-sm text-ink-500 dark:text-ink-400">No institutes have registered yet.</p>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -90,7 +91,7 @@ export default function CommunityPage() {
                     className={[
                       'group flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60',
                       inst.joined
-                        ? 'border border-green-200 bg-green-50 text-green-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-green-900 dark:bg-green-950/30 dark:text-green-400 dark:hover:border-red-900 dark:hover:bg-red-950/30 dark:hover:text-red-400'
+                        ? 'border border-brand-200 bg-brand-50 text-brand-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-brand-900 dark:bg-brand-950/30 dark:text-brand-400 dark:hover:border-red-900 dark:hover:bg-red-950/30 dark:hover:text-red-400'
                         : 'bg-brand-700 text-white hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-700',
                     ].join(' ')}
                   >
@@ -98,7 +99,7 @@ export default function CommunityPage() {
                       'Saving…'
                     ) : inst.joined ? (
                       <>
-                        <span className="group-hover:hidden">✓ Joined</span>
+                        <span className="inline-flex items-center gap-1.5 group-hover:hidden"><Icon name="check" size={15} /> Joined</span>
                         <span className="hidden group-hover:inline">Leave</span>
                       </>
                     ) : (

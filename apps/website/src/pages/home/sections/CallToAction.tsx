@@ -1,52 +1,31 @@
 import { Link } from 'react-router-dom';
 import { Container } from '../../../components/Container';
+import { Icon } from '../../../components/ui/Icon';
 import { ROUTES } from '../../../routes';
-import { BRAND } from '../../../config/brand';
+import { Underline } from './Hand';
 
 export function CallToAction() {
   return (
-    <section className="bg-brand-700 py-24 lg:py-32">
+    <section className="bg-[#FBFAF7] py-20 sm:py-28 dark:bg-ink-900/40">
       <Container>
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold tracking-tight text-white lg:text-4xl">
-            Bring your institute to {BRAND.name}
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <h2 className="max-w-2xl font-display text-[34px] font-extrabold leading-[1.08] tracking-tight text-ink-950 sm:text-[48px] dark:text-white">
+            Run your <Underline>next test</Underline> here.
           </h2>
-          <p className="mt-4 text-lg leading-relaxed text-brand-200">
-            Register your institute, let your teachers join, add your students and conduct your
-            first online test — all in one place.
-          </p>
-
-          <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <Link
-              to={ROUTES.SIGNUP}
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-8 py-4 text-base font-semibold text-brand-700 shadow-sm transition-colors hover:bg-brand-50"
-            >
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+            <Link to={ROUTES.SIGNUP} className="btn btn-primary btn-lg">
               Register your institute
-              <ArrowRightIcon />
+              <Icon name="arrowRight" size={17} />
             </Link>
             <Link
               to={ROUTES.CONTACT}
-              className="inline-flex items-center rounded-xl border border-brand-500 px-8 py-4 text-base font-semibold text-white transition-colors hover:border-brand-300 hover:bg-brand-800"
+              className="text-[15px] font-semibold text-ink-700 underline decoration-ink-300 underline-offset-4 hover:text-ink-950 dark:text-ink-200 dark:decoration-ink-600"
             >
-              Contact Us
+              Talk to us
             </Link>
           </div>
         </div>
       </Container>
     </section>
-  );
-}
-
-function ArrowRightIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-      <path
-        d="M3 8H13M13 8L9 4M13 8L9 12"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

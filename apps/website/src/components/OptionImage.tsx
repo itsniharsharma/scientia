@@ -13,7 +13,7 @@ export function OptionImage({ url, alt = 'Option image', className = '' }: Optio
 
   if (failed) {
     return (
-      <span className="block text-xs text-slate-400 italic mt-1 dark:text-slate-500">Image unavailable</span>
+      <span className="block text-xs text-ink-400 italic mt-1 dark:text-ink-500">Image unavailable</span>
     );
   }
 
@@ -26,7 +26,7 @@ export function OptionImage({ url, alt = 'Option image', className = '' }: Optio
       className={[
         // bg intentionally omitted/left to context — option thumbnails are
         // small diagrams also authored assuming a white backdrop.
-        'block mt-1.5 max-h-36 max-w-full rounded-lg object-contain bg-white dark:border dark:border-slate-700',
+        'block mt-1.5 max-h-36 max-w-full rounded-lg object-contain bg-white dark:border dark:border-ink-700',
         className,
       ].join(' ').trim()}
     />

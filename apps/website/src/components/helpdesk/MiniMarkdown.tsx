@@ -121,7 +121,7 @@ export function MiniMarkdown({ text }: { text: string }) {
         const key = `block-${i}`;
         if (block.type === 'heading') {
           return (
-            <p key={key} className={`${HEADING_STYLES[block.level ?? 2]} text-slate-900 dark:text-white`}>
+            <p key={key} className={`${HEADING_STYLES[block.level ?? 2]} text-ink-900 dark:text-white`}>
               {renderInline(block.text ?? '', key)}
             </p>
           );

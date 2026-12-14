@@ -34,12 +34,12 @@ function StepIndicator({ current, total, label }: { current: number; total: numb
   return (
     <div className="mb-8">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
+        <span className="text-xs font-semibold text-ink-500 uppercase tracking-wide dark:text-ink-400">
           Step {current} of {total}
         </span>
-        <span className="text-xs text-slate-400 dark:text-slate-500">{label}</span>
+        <span className="text-xs text-ink-400 dark:text-ink-500">{label}</span>
       </div>
-      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-700">
+      <div className="h-1.5 w-full rounded-full bg-ink-100 dark:bg-ink-700">
         <div
           className="h-1.5 rounded-full bg-brand-700 transition-all duration-300 dark:bg-brand-500"
           style={{ width: `${(current / total) * 100}%` }}
@@ -75,15 +75,15 @@ function StepCard({
   return (
     <div>
       <div className="mb-6">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">{title}</h2>
-        {subtitle && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
+        <h2 className="text-xl font-bold text-ink-900 dark:text-white">{title}</h2>
+        {subtitle && <p className="mt-1 text-sm text-ink-500 dark:text-ink-400">{subtitle}</p>}
       </div>
       <div className="mb-8">{children}</div>
       <div className="flex items-center justify-between">
         {onBack ? (
           <button
             onClick={onBack}
-            className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="btn btn-secondary"
           >
             ← Back
           </button>
@@ -93,7 +93,7 @@ function StepCard({
         <button
           onClick={onNext}
           disabled={nextDisabled || loading}
-          className="rounded-xl bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors dark:bg-brand-600 dark:hover:bg-brand-700"
+          className="btn btn-primary"
         >
           {loading ? loadingLabel : nextLabel}
         </button>
@@ -232,26 +232,26 @@ export function TestCreatePage() {
   };
 
   const backTarget = batchId ? ROUTES.TEACHER_BATCH(batchId) : ROUTES.TEACHER_TESTS;
-  const backLabel = batchId ? '← Back to Batch' : '← Back to All Tests';
+  const backLabel = batchId ? '← Batch' : '← Tests';
 
   const inputClass =
-    'w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:focus:ring-brand-500 dark:focus:ring-offset-slate-800';
+    'w-full rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm text-ink-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 placeholder:text-ink-400 dark:border-ink-700 dark:bg-ink-900 dark:text-white dark:placeholder:text-ink-500 dark:focus:ring-brand-500 dark:focus:ring-offset-ink-800';
 
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-6">
         <button
           onClick={() => navigate(backTarget)}
-          className="text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+          className="text-sm text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100"
         >
           {backLabel}
         </button>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Generate New Test
+        <h1 className="page-title mt-2">
+          New test
         </h1>
       </div>
 
-      <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
+      <div className="card p-8">
         <StepIndicator
           current={stepIndex + 1}
           total={flow.length}
@@ -259,7 +259,7 @@ export function TestCreatePage() {
         />
 
         {error && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+          <div className="notice notice-error mb-6">
             {error}
           </div>
         )}
@@ -303,7 +303,7 @@ export function TestCreatePage() {
             onNext={next}
             nextDisabled={!selectedSubject}
           >
-            {subjectsLoading && <p className="text-sm text-slate-400 dark:text-slate-500">Loading subjects...</p>}
+            {subjectsLoading && <p className="text-sm text-ink-400 dark:text-ink-500">Loading subjects...</p>}
             <div className="flex flex-col gap-2">
               {(subjects ?? []).map((s) => (
                 <button
@@ -317,7 +317,7 @@ export function TestCreatePage() {
                     'flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors',
                     selectedSubject?.id === s.id
                       ? 'border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-950/30 dark:text-brand-400'
-                      : 'border-slate-200 text-slate-700 hover:border-brand-300 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-brand-700 dark:hover:bg-slate-800',
+                      : 'border-ink-200 text-ink-700 hover:border-brand-300 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-200 dark:hover:border-brand-700 dark:hover:bg-ink-800',
                   ].join(' ')}
                 >
                   {s.name}
@@ -345,7 +345,7 @@ export function TestCreatePage() {
             onNext={next}
             nextDisabled={selectedChapterIds.length === 0}
           >
-            {chaptersLoading && <p className="text-sm text-slate-400 dark:text-slate-500">Loading chapters...</p>}
+            {chaptersLoading && <p className="text-sm text-ink-400 dark:text-ink-500">Loading chapters...</p>}
             <div className="flex flex-col gap-2">
               {(chapters ?? []).map((c: ChapterOption) => (
                 <label
@@ -354,7 +354,7 @@ export function TestCreatePage() {
                     'flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium transition-colors',
                     selectedChapterIds.includes(c.id)
                       ? 'border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-950/30 dark:text-brand-400'
-                      : 'border-slate-200 text-slate-700 hover:border-brand-300 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-brand-700 dark:hover:bg-slate-800',
+                      : 'border-ink-200 text-ink-700 hover:border-brand-300 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-200 dark:hover:border-brand-700 dark:hover:bg-ink-800',
                   ].join(' ')}
                 >
                   <input
@@ -373,7 +373,7 @@ export function TestCreatePage() {
                       'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
                       selectedChapterIds.includes(c.id)
                         ? 'border-brand-700 bg-brand-700 dark:border-brand-500 dark:bg-brand-500'
-                        : 'border-slate-300 dark:border-slate-600',
+                        : 'border-ink-300 dark:border-ink-600',
                     ].join(' ')}
                   >
                     {selectedChapterIds.includes(c.id) && (
@@ -399,7 +399,7 @@ export function TestCreatePage() {
             nextDisabled={selectedTopicIds.length === 0}
           >
             {chapterTopicQueries.isLoading && (
-              <p className="text-sm text-slate-400 dark:text-slate-500">Loading topics...</p>
+              <p className="text-sm text-ink-400 dark:text-ink-500">Loading topics...</p>
             )}
             <div className="flex flex-col gap-2">
               {topics.map((t: TopicOption) => (
@@ -409,7 +409,7 @@ export function TestCreatePage() {
                     'flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium transition-colors',
                     selectedTopicIds.includes(t.id)
                       ? 'border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-950/30 dark:text-brand-400'
-                      : 'border-slate-200 text-slate-700 hover:border-brand-300 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-brand-700 dark:hover:bg-slate-800',
+                      : 'border-ink-200 text-ink-700 hover:border-brand-300 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-200 dark:hover:border-brand-700 dark:hover:bg-ink-800',
                   ].join(' ')}
                 >
                   <input
@@ -423,7 +423,7 @@ export function TestCreatePage() {
                       'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
                       selectedTopicIds.includes(t.id)
                         ? 'border-brand-700 bg-brand-700 dark:border-brand-500 dark:bg-brand-500'
-                        : 'border-slate-300 dark:border-slate-600',
+                        : 'border-ink-300 dark:border-ink-600',
                     ].join(' ')}
                   >
                     {selectedTopicIds.includes(t.id) && (
@@ -456,7 +456,7 @@ export function TestCreatePage() {
               onChange={(e) => setQuestionCount(Math.max(1, parseInt(e.target.value) || 1))}
               className={inputClass}
             />
-            <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
+            <p className="mt-2 text-xs text-ink-400 dark:text-ink-500">
               The algorithm will select the best-scored questions from your chosen topics.
             </p>
           </StepCard>
@@ -482,7 +482,7 @@ export function TestCreatePage() {
                 }
                 className={`${inputClass} max-w-[120px]`}
               />
-              <span className="text-sm text-slate-500 dark:text-slate-400">minutes</span>
+              <span className="text-sm text-ink-500 dark:text-ink-400">minutes</span>
             </div>
             <div className="mt-3 flex gap-2">
               {[30, 45, 60, 90, 120].map((m) => (
@@ -493,7 +493,7 @@ export function TestCreatePage() {
                     'rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors',
                     durationMinutes === m
                       ? 'border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-950/30 dark:text-brand-400'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800',
+                      : 'border-ink-200 text-ink-600 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-800',
                   ].join(' ')}
                 >
                   {m} min
@@ -532,11 +532,11 @@ export function TestCreatePage() {
             }
             onBack={back}
             onNext={handleGenerate}
-            nextLabel={paper ? 'Create Test' : 'Generate Test'}
+            nextLabel={paper ? 'Create test' : 'Create test'}
             loading={paper ? fromPaperMutation.isPending : generateMutation.isPending}
             loadingLabel={paper ? 'Creating...' : 'Generating...'}
           >
-            <div className="rounded-xl border border-slate-100 bg-slate-50 divide-y divide-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:divide-slate-700">
+            <div className="rounded-xl border border-ink-100 bg-ink-50 divide-y divide-ink-100 dark:border-ink-700 dark:bg-ink-900/60 dark:divide-ink-700">
               {[
                 ['Test Name', testName],
                 ...(paper
@@ -563,8 +563,8 @@ export function TestCreatePage() {
                 ],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between px-4 py-3">
-                  <span className="text-sm text-slate-500 dark:text-slate-400">{label}</span>
-                  <span className="text-sm font-semibold text-slate-900 dark:text-white">{value}</span>
+                  <span className="text-sm text-ink-500 dark:text-ink-400">{label}</span>
+                  <span className="text-sm font-semibold text-ink-900 dark:text-white">{value}</span>
                 </div>
               ))}
             </div>
@@ -591,9 +591,9 @@ function UploadedTests({
   onSelect: (paper: PaperSummaryDto | null) => void;
 }) {
   return (
-    <div className="mt-6 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
-      <h2 className="text-base font-semibold text-slate-900 dark:text-white">Or use a test you uploaded</h2>
-      <p className="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">
+    <div className="card mt-6 p-6">
+      <h2 className="section-title">Or use a test you uploaded</h2>
+      <p className="mt-1 mb-4 text-sm text-ink-500 dark:text-ink-400">
         Its questions are used exactly as uploaded — no subject, chapter or topic selection needed.
       </p>
       <div className="flex flex-col gap-2">
@@ -610,25 +610,25 @@ function UploadedTests({
                 selected
                   ? 'border-brand-400 bg-brand-50 dark:border-brand-600 dark:bg-brand-900/30'
                   : waiting
-                    ? 'border-slate-200 opacity-70 dark:border-slate-700'
-                    : 'border-slate-200 hover:border-brand-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:border-brand-700 dark:hover:bg-slate-800',
+                    ? 'border-ink-200 opacity-70 dark:border-ink-700'
+                    : 'border-ink-200 hover:border-brand-300 hover:bg-ink-50 dark:border-ink-700 dark:hover:border-brand-700 dark:hover:bg-ink-800',
               ].join(' ')}
             >
               <div className="flex items-center justify-between gap-3">
                 <span
                   className={[
                     'text-sm font-medium',
-                    selected ? 'text-brand-700 dark:text-brand-400' : 'text-slate-800 dark:text-slate-100',
+                    selected ? 'text-brand-700 dark:text-brand-400' : 'text-ink-800 dark:text-ink-100',
                   ].join(' ')}
                 >
                   {p.name}
                 </span>
-                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+                <span className="shrink-0 text-xs text-ink-500 dark:text-ink-400">
                   {p.subjectName} · {p.questionCount} questions
                 </span>
               </div>
               {waiting && (
-                <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                <p className="mt-1 text-xs text-saffron-700 dark:text-saffron-400">
                   Picture question{p.pendingImages.length === 1 ? '' : 's'}{' '}
                   {p.pendingImages.map((n) => `Q${n}`).join(', ')} still{' '}
                   {p.pendingImages.length === 1 ? 'needs' : 'need'} to be added from Telegram (/paper).

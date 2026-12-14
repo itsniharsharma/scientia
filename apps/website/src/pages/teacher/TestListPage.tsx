@@ -1,93 +1,91 @@
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, Link } from 'react-router-dom';
 import { listTests, deleteTest } from '../../lib/tests.api';
 import { ROUTES } from '../../routes';
 import type { TestDto, TestStatus } from '../../types/test';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Icon } from '../../components/ui/Icon';
+import { EmptyState, LoadingState } from '../../components/ui/EmptyState';
 
-const STATUS_BADGE: Record<TestStatus, string> = {
-  DRAFT: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-  SCHEDULED: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400',
-  COMPLETED: 'bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-400',
+const STATUS: Record<TestStatus, { label: string; cls: string }> = {
+  DRAFT: { label: 'Draft', cls: 'badge badge-gray' },
+  SCHEDULED: { label: 'Scheduled', cls: 'badge badge-blue' },
+  COMPLETED: { label: 'Completed', cls: 'badge badge-green' },
 };
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+type Filter = 'ALL' | TestStatus;
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'ALL', label: 'All' },
+  { key: 'SCHEDULED', label: 'Scheduled' },
+  { key: 'COMPLETED', label: 'Completed' },
+  { key: 'DRAFT', label: 'Drafts' },
+];
 
-function TestCard({ test, onDelete }: { test: TestDto; onDelete: (id: string) => void }) {
+function TestRow({ test, onDelete }: { test: TestDto; onDelete: (id: string) => void }) {
   const navigate = useNavigate();
+  const d = new Date(test.scheduledAt);
+  const status = STATUS[test.status];
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm hover:shadow transition-shadow dark:border-slate-800 dark:bg-slate-800/60 dark:hover:shadow-slate-950/30">
-      <div className="flex flex-wrap items-center gap-2 mb-2">
-        <span
-          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[test.status]}`}
-        >
-          {test.status}
+    <li className="group relative flex items-center gap-4 px-4 py-4 transition-colors hover:bg-ink-50/70 sm:px-5 dark:hover:bg-ink-800/40">
+      <div className="hidden h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border border-ink-100 bg-ink-50 sm:flex dark:border-ink-700 dark:bg-ink-800/60">
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
+          {d.toLocaleDateString('en-IN', { month: 'short' })}
         </span>
-        {test.batchName && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-            <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            {test.batchName}
+        <span className="tabular font-display text-lg font-bold leading-none text-ink-900 dark:text-white">{d.getDate()}</span>
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <Link
+          to={ROUTES.TEACHER_TEST(test.id)}
+          className="block truncate font-display text-[15px] font-bold text-ink-900 after:absolute after:inset-0 dark:text-white"
+        >
+          {test.name}
+        </Link>
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-500 dark:text-ink-400">
+          <span className={status.cls}>{status.label}</span>
+          {test.batchName && <span className="truncate">{test.batchName}</span>}
+          <span aria-hidden="true">·</span>
+          <span className="tabular">
+            {d.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
           </span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular">
+            {test.questionCount} Qs · {test.durationMinutes} min
+          </span>
+        </p>
+      </div>
+
+      <div className="relative z-10 flex shrink-0 items-center gap-1.5">
+        {test.status === 'COMPLETED' && (
+          <button onClick={() => navigate(ROUTES.TEACHER_TEST_ANALYTICS(test.id))} className="btn btn-secondary btn-sm">
+            <Icon name="chart" size={15} />
+            <span className="hidden md:inline">Analytics</span>
+          </button>
         )}
-      </div>
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold text-slate-900 truncate dark:text-white">{test.name}</h3>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {test.questionCount} questions &middot; {test.durationMinutes} min
-          </p>
-          <p className="mt-0.5 text-sm text-slate-400 dark:text-slate-500">
-            Scheduled: {formatDate(test.scheduledAt)}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {test.status === 'COMPLETED' && (
-            <button
-              onClick={() => navigate(ROUTES.TEACHER_TEST_ANALYTICS(test.id))}
-              className="rounded-lg border border-blue-200 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 transition-colors dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-950/30"
-            >
-              View Analytics
-            </button>
-          )}
+        <button onClick={() => navigate(ROUTES.TEACHER_TEST_REVIEW(test.id))} className="btn btn-ghost btn-sm hidden sm:inline-flex">
+          Review
+        </button>
+        {test.status === 'DRAFT' && (
           <button
-            onClick={() => navigate(ROUTES.TEACHER_TEST_REVIEW(test.id))}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
+            onClick={() => onDelete(test.id)}
+            className="btn btn-ghost btn-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+            aria-label={`Delete ${test.name}`}
           >
-            Review
+            <Icon name="trash" size={15} />
           </button>
-          <button
-            onClick={() => navigate(ROUTES.TEACHER_TEST(test.id))}
-            className="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 transition-colors dark:bg-brand-600 dark:hover:bg-brand-700"
-          >
-            View
-          </button>
-          {test.status === 'DRAFT' && (
-            <button
-              onClick={() => onDelete(test.id)}
-              className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950/30"
-            >
-              Delete
-            </button>
-          )}
-        </div>
+        )}
+        <Icon name="chevronRight" size={18} className="text-ink-300 dark:text-ink-600" />
       </div>
-    </div>
+    </li>
   );
 }
 
 export function TestListPage() {
   const queryClient = useQueryClient();
   const { data: tests, isLoading, error } = useQuery({ queryKey: ['tests'], queryFn: listTests });
+  const [filter, setFilter] = useState<Filter>('ALL');
 
   const deleteMutation = useMutation({
     mutationFn: deleteTest,
@@ -100,48 +98,80 @@ export function TestListPage() {
     }
   };
 
+  const counts = useMemo(() => {
+    const c: Record<Filter, number> = { ALL: 0, DRAFT: 0, SCHEDULED: 0, COMPLETED: 0 };
+    for (const t of tests ?? []) {
+      c.ALL++;
+      c[t.status]++;
+    }
+    return c;
+  }, [tests]);
+
+  const shown = (tests ?? []).filter((t) => filter === 'ALL' || t.status === filter);
+
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">All Tests</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          All tests across your batches. To create a new test, go to a batch and click "Generate Test".
-        </p>
-      </div>
+      <PageHeader
+        title="Tests"
+        subtitle="Every test across your batches."
+        actions={
+          <Link to={ROUTES.TEACHER_TEST_NEW} className="btn btn-primary">
+            <Icon name="plus" size={16} /> New test
+          </Link>
+        }
+      />
 
-      {isLoading && (
-        <div className="flex items-center justify-center py-20 text-slate-400 text-sm dark:text-slate-500">
-          Loading tests...
-        </div>
-      )}
+      {isLoading && <LoadingState label="Loading tests" />}
 
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
-          Failed to load tests. Please refresh.
-        </div>
-      )}
+      {error && <div className="notice notice-error">Couldn’t load tests. Please refresh.</div>}
 
       {tests && tests.length === 0 && (
-        <div className="rounded-2xl border-2 border-dashed border-slate-200 p-16 text-center dark:border-slate-700">
-          <p className="text-slate-500 font-medium dark:text-slate-300">No tests yet.</p>
-          <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
-            Create a batch and generate tests from the batch detail page.
-          </p>
-          <Link
-            to={ROUTES.TEACHER_BATCHES}
-            className="mt-4 inline-block rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-700"
-          >
-            Go to Batches
-          </Link>
-        </div>
+        <EmptyState
+          icon="clipboard"
+          title="No tests yet"
+          body="Create your first test. You can pick questions, set marking and schedule it for a batch."
+          action={
+            <Link to={ROUTES.TEACHER_TEST_NEW} className="btn btn-primary">
+              <Icon name="plus" size={16} /> New test
+            </Link>
+          }
+        />
       )}
 
       {tests && tests.length > 0 && (
-        <div className="flex flex-col gap-4">
-          {tests.map((t) => (
-            <TestCard key={t.id} test={t} onDelete={handleDelete} />
-          ))}
-        </div>
+        <>
+          <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-ink-100 dark:border-ink-800">
+            {FILTERS.map((f) => (
+              <button
+                key={f.key}
+                role="tab"
+                aria-selected={filter === f.key}
+                onClick={() => setFilter(f.key)}
+                className={[
+                  '-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors',
+                  filter === f.key
+                    ? 'border-brand-700 text-ink-900 dark:border-brand-400 dark:text-white'
+                    : 'border-transparent text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-200',
+                ].join(' ')}
+              >
+                {f.label}
+                <span className="tabular rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-semibold text-ink-600 dark:bg-ink-800 dark:text-ink-300">
+                  {counts[f.key]}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {shown.length === 0 ? (
+            <EmptyState compact icon="clipboard" title="Nothing here" body="No tests match this filter." />
+          ) : (
+            <ul className="card divide-y divide-ink-100 overflow-hidden dark:divide-ink-800">
+              {shown.map((t) => (
+                <TestRow key={t.id} test={t} onDelete={handleDelete} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );

@@ -35,14 +35,14 @@ function AssignStudentRow({ organisationId }: { organisationId: string }) {
           value={username}
           onChange={(e) => { setUsername(e.target.value); setError(''); }}
           placeholder="Student username"
-          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none ring-brand-500 focus:ring-2 focus:border-transparent dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500"
+          className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm text-ink-900 placeholder-ink-400 outline-none ring-brand-500 focus:ring-2 focus:border-transparent dark:border-ink-700 dark:bg-ink-900 dark:text-white dark:placeholder-ink-500"
         />
         {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
       </div>
       <button
         type="submit"
         disabled={mutation.isPending}
-        className="rounded-lg bg-brand-700 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700"
+        className="btn btn-primary"
       >
         {mutation.isPending ? '…' : 'Assign'}
       </button>
@@ -77,24 +77,24 @@ export default function OrganisationPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Student Management</h1>
-        <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+        <h1 className="page-title">Students</h1>
+        <p className="mt-0.5 text-sm text-ink-500 dark:text-ink-400">
           Assign existing students to a school you belong to.
         </p>
       </div>
 
       {organisations.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-slate-200 py-16 text-center dark:border-slate-700">
-          <p className="text-sm text-slate-500 dark:text-slate-400">You are not a member of any school yet.</p>
+        <div className="rounded-xl border border-dashed border-ink-200 py-16 text-center dark:border-ink-700 bg-white dark:bg-ink-900/40">
+          <p className="text-sm text-ink-500 dark:text-ink-400">You are not a member of any school yet.</p>
         </div>
       ) : (
-        <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
+        <div className="card p-6">
           <div className="mb-4">
-            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">School</label>
+            <label className="mb-1.5 block text-sm font-medium text-ink-700 dark:text-ink-200">School</label>
             <select
               value={activeOrgId}
               onChange={(e) => setSelectedOrgId(e.target.value)}
-              className="w-full max-w-xs rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none ring-brand-500 focus:ring-2 focus:border-transparent dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="w-full max-w-xs rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 outline-none ring-brand-500 focus:ring-2 focus:border-transparent dark:border-ink-700 dark:bg-ink-900 dark:text-white"
             >
               {organisations.map((org) => (
                 <option key={org.organisationId} value={org.organisationId}>
@@ -104,26 +104,26 @@ export default function OrganisationPage() {
             </select>
           </div>
 
-          <h2 className="mb-1 text-base font-semibold text-slate-900 dark:text-white">Assign Student</h2>
-          <p className="mb-3 text-xs text-slate-400 dark:text-slate-500">
+          <h2 className="section-title mb-1">Assign Student</h2>
+          <p className="mb-3 text-xs text-ink-400 dark:text-ink-500">
             Add an existing student to this school by their username.
           </p>
           <AssignStudentRow organisationId={activeOrgId} />
 
-          <h3 className="mt-6 mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+          <h3 className="mt-6 mb-2 text-sm font-semibold text-ink-700 dark:text-ink-200">
             Students in this school
           </h3>
           {loadingStudents ? (
-            <div className="py-6 text-center text-sm text-slate-400 dark:text-slate-500">Loading…</div>
+            <div className="py-6 text-center text-sm text-ink-400 dark:text-ink-500">Loading…</div>
           ) : students.length === 0 ? (
-            <p className="py-4 text-center text-sm text-slate-400 dark:text-slate-500">No students assigned yet.</p>
+            <p className="py-4 text-center text-sm text-ink-400 dark:text-ink-500">No students assigned yet.</p>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-700">
+            <div className="divide-y divide-ink-100 dark:divide-ink-700">
               {students.map((s) => (
                 <div key={s.studentId} className="flex items-center justify-between py-2.5">
                   <div>
-                    <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{s.username}</p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500">{s.fullName}</p>
+                    <p className="text-sm font-medium text-ink-800 dark:text-ink-100">{s.username}</p>
+                    <p className="text-xs text-ink-400 dark:text-ink-500">{s.fullName}</p>
                   </div>
                 </div>
               ))}

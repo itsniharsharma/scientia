@@ -1,198 +1,142 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { getStudentDashboard } from '../../lib/attempts.api';
 import { ROUTES } from '../../routes';
-import type { ScheduledTestDto, AttemptSummaryDto } from '../../types/attempt';
-import { InstitutePrefix } from '../../components/InstitutePrefix';
+import { useAuthStore } from '../../store/auth.store';
+import type { ScheduledTestDto } from '../../types/attempt';
+import { StatCard } from '../../components/ui/StatCard';
+import { EmptyState, ErrorNotice, LoadingState } from '../../components/ui/EmptyState';
+import { Icon } from '../../components/ui/Icon';
+import { AttemptCard, ScheduledTestCard, testState } from '../../components/student/TestCards';
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
-function UpcomingTestCard({ test }: { test: ScheduledTestDto }) {
-  const navigate = useNavigate();
+/** The test happening right now gets the top of the page. */
+function LiveBanner({ test }: { test: ScheduledTestDto }) {
+  const inProgress = test.attemptStatus === 'IN_PROGRESS';
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-slate-900 truncate dark:text-white"><InstitutePrefix institute={test.institute} />{test.name}</h3>
-          {test.batchName && (
-            <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">{test.batchName}</p>
-          )}
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {test.questionCount} questions &middot; {test.durationMinutes} min
+    <div className="relative overflow-hidden rounded-xl bg-ink-950 p-5 text-white ring-1 ring-inset ring-transparent sm:p-6 dark:bg-ink-900 dark:ring-ink-800">
+      <div aria-hidden="true" className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand-600/30 blur-3xl" />
+      <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[13px] font-semibold text-brand-300">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-400" />
+            </span>
+            {inProgress ? 'You’re in the middle of a test' : 'Live now'}
           </p>
-          <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">{formatDateTime(test.scheduledAt)}</p>
+          <h2 className="mt-2 truncate font-display text-xl font-bold sm:text-2xl">{test.name}</h2>
+          <p className="mt-1 text-sm text-ink-300">
+            {test.questionCount} questions · ends at {time(test.endsAt)}
+            {test.institute && ` · @${test.institute.slug}`}
+          </p>
         </div>
-        <button
-          onClick={() => navigate(ROUTES.STUDENT_TEST_INSTRUCTIONS(test.id))}
-          className="shrink-0 rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-800 transition-colors dark:bg-brand-600 dark:hover:bg-brand-700"
+        <Link
+          to={ROUTES.STUDENT_TEST_INSTRUCTIONS(test.id)}
+          className="btn btn-lg shrink-0 bg-white text-ink-900 hover:bg-ink-100"
         >
-          {test.attemptStatus === 'IN_PROGRESS' ? 'Continue' : 'Start Test'}
-        </button>
+          {inProgress ? 'Continue test' : 'Start test'}
+          <Icon name="arrowRight" size={17} />
+        </Link>
       </div>
-    </div>
-  );
-}
-
-function RecentAttemptCard({ attempt }: { attempt: AttemptSummaryDto }) {
-  const navigate = useNavigate();
-  const scoreColor =
-    attempt.score === null
-      ? 'text-slate-400 dark:text-slate-500'
-      : attempt.score >= 0
-        ? 'text-green-700 dark:text-green-400'
-        : 'text-red-600 dark:text-red-400';
-
-  const isReviewable = (attempt.status === 'SUBMITTED' || attempt.status === 'EXPIRED');
-
-  return (
-    <div
-      onClick={() => isReviewable && navigate(ROUTES.STUDENT_REVIEW(attempt.id))}
-      className={[
-        'rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition dark:border-slate-800 dark:bg-slate-800/60',
-        isReviewable ? 'cursor-pointer hover:shadow-lg hover:border-slate-200 dark:hover:border-slate-700' : '',
-      ].join(' ')}
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-slate-900 truncate dark:text-white"><InstitutePrefix institute={attempt.institute} />{attempt.testName}</h3>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{attempt.questionCount} questions</p>
-          <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
-            {attempt.submittedAt ? formatDate(attempt.submittedAt) : '—'}
-          </p>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="text-right">
-            <p className={`text-xl font-bold ${scoreColor}`}>{attempt.score ?? '—'}</p>
-            <p className="text-xs text-slate-400 dark:text-slate-500">score</p>
-          </div>
-          {isReviewable && (
-            <span className="text-xs font-medium text-brand-700 dark:text-brand-400">Review →</span>
-          )}
-        </div>
-      </div>
-      {isReviewable && (
-        <div className="mt-3 flex gap-4 border-t border-slate-50 pt-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-          <span className="text-green-600 font-medium dark:text-green-400">✓ {attempt.correctCount} correct</span>
-          <span className="text-red-500 font-medium dark:text-red-400">✗ {attempt.wrongCount} wrong</span>
-          <span className="text-slate-400 dark:text-slate-500">— {attempt.unattemptedCount} skipped</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function StatCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm text-center dark:border-slate-800 dark:bg-slate-800/60">
-      <p className="text-3xl font-bold text-slate-900 dark:text-white">{value}</p>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{label}</p>
     </div>
   );
 }
 
 export function DashboardPage() {
+  const user = useAuthStore((s) => s.user);
   const { data, isLoading, error } = useQuery({
     queryKey: ['student-dashboard'],
     queryFn: getStudentDashboard,
   });
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20 text-slate-400 text-sm dark:text-slate-500">
-        Loading dashboard...
-      </div>
-    );
-  }
+  const fullName = user && 'fullName' in user && user.fullName ? user.fullName : '';
+  const firstName = fullName.split(' ')[0] || (user?.username ?? '');
 
-  if (error) {
-    return (
-      <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
-        Failed to load dashboard. Please refresh.
-      </div>
-    );
-  }
+  if (isLoading) return <LoadingState label="Loading your dashboard…" />;
+  if (error || !data) return <ErrorNotice>Couldn’t load your dashboard. Please refresh the page.</ErrorNotice>;
 
-  const { upcomingTests, recentAttempts, stats } = data!;
+  const { upcomingTests, recentAttempts, stats } = data;
+  const live = upcomingTests.filter((t) => {
+    const s = testState(t);
+    return s === 'live' || s === 'in-progress';
+  });
+  const later = upcomingTests.filter((t) => !live.includes(t) && testState(t) === 'upcoming');
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Dashboard</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Welcome back. Here's your exam overview.</p>
+        <p className="text-sm text-ink-500 dark:text-ink-400">
+          {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+        </p>
+        <h1 className="page-title mt-1">
+          {greeting()}
+          {firstName && `, ${firstName}`}
+        </h1>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <StatCard label="Tests Taken" value={stats.totalAttempts} />
-        <StatCard
-          label="Average Score"
-          value={stats.averageScore !== null ? stats.averageScore : '—'}
-        />
-        <StatCard label="Upcoming Tests" value={upcomingTests.length} />
+      {live.length > 0 && (
+        <div className="space-y-3">
+          {live.map((t) => (
+            <LiveBanner key={t.id} test={t} />
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        <StatCard label="Tests written" value={stats.totalAttempts} />
+        <StatCard label="Average" value={stats.averageScore ?? '—'} />
+        <StatCard label="Coming up" value={later.length} />
       </div>
 
-      {/* Upcoming Tests preview */}
-      <section>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Upcoming Tests</h2>
-          <Link
-            to={ROUTES.STUDENT_UPCOMING_TESTS}
-            className="text-sm font-medium text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300"
-          >
-            View all →
-          </Link>
-        </div>
-        {upcomingTests.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-slate-200 p-10 text-center dark:border-slate-700">
-            <p className="text-sm text-slate-400 dark:text-slate-500">No upcoming tests scheduled.</p>
+      <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr]">
+        <section className="min-w-0">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="section-title">Coming up</h2>
+            <Link to={ROUTES.STUDENT_UPCOMING_TESTS} className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-400">
+              All tests
+            </Link>
           </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {upcomingTests.slice(0, 3).map((t) => (
-              <UpcomingTestCard key={t.id} test={t} />
-            ))}
-          </div>
-        )}
-      </section>
+          {later.length === 0 ? (
+            <EmptyState
+              compact
+              icon="calendar"
+              title="Nothing scheduled"
+              body="New tests from your teachers will appear here."
+            />
+          ) : (
+            <div className="flex flex-col gap-3">
+              {later.slice(0, 4).map((t) => (
+                <ScheduledTestCard key={t.id} test={t} />
+              ))}
+            </div>
+          )}
+        </section>
 
-      {/* Recent Attempts preview */}
-      <section>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Recent Tests</h2>
-          <Link
-            to={ROUTES.STUDENT_RECENT_TESTS}
-            className="text-sm font-medium text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300"
-          >
-            View all →
-          </Link>
-        </div>
-        {recentAttempts.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-slate-200 p-10 text-center dark:border-slate-700">
-            <p className="text-sm text-slate-400 dark:text-slate-500">You haven't taken any tests yet.</p>
+        <section className="min-w-0">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="section-title">Recent results</h2>
+            <Link to={ROUTES.STUDENT_RECENT_TESTS} className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-400">
+              All results
+            </Link>
           </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {recentAttempts.slice(0, 3).map((a) => (
-              <RecentAttemptCard key={a.id} attempt={a} />
-            ))}
-          </div>
-        )}
-      </section>
+          {recentAttempts.length === 0 ? (
+            <EmptyState compact icon="chart" title="No results yet" body="Finish a test to see your score here." />
+          ) : (
+            <div className="flex flex-col gap-3">
+              {recentAttempts.slice(0, 4).map((a) => (
+                <AttemptCard key={a.id} attempt={a} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

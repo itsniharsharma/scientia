@@ -155,17 +155,3 @@ export async function getTestAnalytics(
   }
 }
 
-export async function extendAttempt(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const { userId } = req.user!;
-    const result = await AttemptsService.extendAttempt(
-      userId,
-      req.params.testId,
-      req.params.attemptId,
-      req.body.minutes,
-    );
-    res.json(result);
-  } catch (err) {
-    next(err);
-  }
-}

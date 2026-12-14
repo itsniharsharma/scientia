@@ -21,7 +21,7 @@ export function QuestionContent({
       {questionText && (
         // pre-line: keep the line breaks of multi-part questions
         // (Statement I / Statement II, Assertion / Reason).
-        <p className="whitespace-pre-line text-base text-slate-800 leading-relaxed dark:text-slate-100">{questionText}</p>
+        <p className="whitespace-pre-line text-base text-ink-800 leading-relaxed dark:text-ink-100">{questionText}</p>
       )}
       <QuestionImage
         url={questionImageUrl}

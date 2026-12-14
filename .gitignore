@@ -7,3 +7,6 @@ dist
 out
 release
 backend/data
+
+# Uploaded test papers contain answer keys; never commit them (public repo).
+backend/papers/

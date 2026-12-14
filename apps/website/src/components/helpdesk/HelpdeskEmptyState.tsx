@@ -25,8 +25,8 @@ export function HelpdeskEmptyState({ onSelectQuestion }: { onSelectQuestion: (qu
       <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 dark:bg-brand-950/40">
         <SparkIcon />
       </div>
-      <h3 className="text-base font-bold text-slate-900 dark:text-white">How can we help?</h3>
-      <p className="mt-1.5 max-w-xs text-sm text-slate-500 dark:text-slate-400">
+      <h3 className="text-base font-bold text-ink-900 dark:text-white">How can we help?</h3>
+      <p className="mt-1.5 max-w-xs text-sm text-ink-500 dark:text-ink-400">
         Ask about Schoolhunt, its features, policies, subscriptions, examinations, or how the platform works.
       </p>
 
@@ -35,7 +35,7 @@ export function HelpdeskEmptyState({ onSelectQuestion }: { onSelectQuestion: (qu
           <button
             key={question}
             onClick={() => onSelectQuestion(question)}
-            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-sm font-medium text-slate-700 transition-colors hover:border-brand-300 hover:bg-brand-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-brand-700 dark:hover:bg-brand-950/20"
+            className="w-full rounded-xl border border-ink-200 px-3.5 py-2.5 text-left text-sm font-medium text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50 dark:border-ink-700 dark:text-ink-200 dark:hover:border-brand-700 dark:hover:bg-brand-950/20"
           >
             {question}
           </button>

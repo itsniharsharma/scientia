@@ -136,7 +136,7 @@ function IntegerAnswerInput({
 
   return (
     <div>
-      <label className="block text-sm font-medium text-slate-600 mb-2 dark:text-slate-300">
+      <label className="block text-sm font-medium text-ink-600 mb-2 dark:text-ink-300">
         Enter your answer (a whole number):
       </label>
       <div className="flex items-center gap-2">
@@ -145,7 +145,7 @@ function IntegerAnswerInput({
           disabled={disabled}
           onClick={() => accept(draft.startsWith('-') ? draft.slice(1) : `-${draft}`)}
           aria-label="Make the number negative or positive"
-          className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 text-lg font-semibold text-slate-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
+          className="h-11 w-11 shrink-0 rounded-xl border border-ink-200 text-lg font-semibold text-ink-600 disabled:opacity-40 dark:border-ink-700 dark:text-ink-300"
         >
           ±
         </button>
@@ -157,7 +157,7 @@ function IntegerAnswerInput({
           value={draft}
           onChange={(e) => accept(e.target.value)}
           aria-invalid={!!error}
-          className="h-11 w-44 rounded-xl border border-slate-200 px-4 text-base text-slate-900 outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-brand-500 dark:focus:ring-offset-slate-800"
+          className="h-11 w-44 rounded-xl border border-ink-200 px-4 text-base text-ink-900 outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 disabled:opacity-60 dark:border-ink-700 dark:bg-ink-900 dark:text-white dark:focus:ring-brand-500 dark:focus:ring-offset-ink-800"
           placeholder="e.g. 42"
         />
       </div>
@@ -166,7 +166,7 @@ function IntegerAnswerInput({
         <button
           type="button"
           onClick={() => accept('')}
-          className="mt-3 text-xs font-semibold text-slate-500 underline underline-offset-2 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400"
+          className="mt-3 text-xs font-semibold text-ink-500 underline underline-offset-2 hover:text-red-600 dark:text-ink-400 dark:hover:text-red-400"
         >
           Clear response
         </button>
@@ -230,7 +230,7 @@ function QuestionPanel({
     <div className="space-y-4">
       {content}
       {question.questionType === 'MULTI_CHOICE' && (
-        <p className="text-xs text-slate-400 dark:text-slate-500">Select all that apply</p>
+        <p className="text-xs text-ink-400 dark:text-ink-500">Select all that apply</p>
       )}
       <div className="space-y-2.5">
         {[...question.optionsJson]
@@ -248,7 +248,7 @@ function QuestionPanel({
                   'w-full rounded-xl border px-4 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed',
                   selected
                     ? 'border-brand-400 bg-brand-50 text-brand-800 dark:border-brand-600 dark:bg-brand-950/30 dark:text-brand-300'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300 hover:bg-brand-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-brand-700 dark:hover:bg-brand-950/20',
+                    : 'border-ink-200 bg-white text-ink-700 hover:border-brand-300 hover:bg-brand-50/50 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-200 dark:hover:border-brand-700 dark:hover:bg-brand-950/20',
                 ].join(' ')}
               >
                 <div className="flex gap-2">
@@ -267,7 +267,7 @@ function QuestionPanel({
         <button
           type="button"
           onClick={() => onChange(null)}
-          className="text-xs font-semibold text-slate-500 underline underline-offset-2 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400"
+          className="text-xs font-semibold text-ink-500 underline underline-offset-2 hover:text-red-600 dark:text-ink-400 dark:hover:text-red-400"
         >
           Clear response
         </button>
@@ -303,19 +303,19 @@ function SubmitModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/70" role="dialog" aria-modal="true">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl mx-4 sm:p-8 dark:bg-slate-800">
-        <h2 className="text-lg font-bold text-slate-900 mb-2 dark:text-white">Submit Exam?</h2>
-        <p className="text-sm text-slate-500 mb-6 dark:text-slate-400">Once submitted, you cannot make changes.</p>
+      <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl mx-4 sm:p-8 dark:bg-ink-800">
+        <h2 className="text-lg font-bold text-ink-900 mb-2 dark:text-white">Submit Exam?</h2>
+        <p className="text-sm text-ink-500 mb-6 dark:text-ink-400">Once submitted, you cannot make changes.</p>
 
         <div className="space-y-3 mb-6">
-          <SumRow label="Attempted" value={answered} color="text-green-700 dark:text-green-400" />
+          <SumRow label="Attempted" value={answered} color="text-brand-700 dark:text-brand-400" />
           <SumRow label="Not Attempted" value={notAttempted} color="text-red-600 dark:text-red-400" />
-          <SumRow label="Marked for Review" value={marked} color="text-yellow-600 dark:text-yellow-400" />
-          <SumRow label="Total Questions" value={total} color="text-slate-700 dark:text-slate-200" />
+          <SumRow label="Marked for Review" value={marked} color="text-saffron-600 dark:text-saffron-400" />
+          <SumRow label="Total Questions" value={total} color="text-ink-700 dark:text-ink-200" />
         </div>
 
         {unsaved > 0 && (
-          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+          <div className="notice notice-error mb-4">
             <p className="font-semibold">
               {unsaved} answer{unsaved > 1 ? 's have' : ' has'} not reached the server yet.
             </p>
@@ -332,13 +332,13 @@ function SubmitModal({
         )}
 
         {unsaved === 0 && notAttempted > 0 && (
-          <div className="mb-5 rounded-xl bg-yellow-50 border border-yellow-200 px-4 py-3 text-xs text-yellow-700 dark:bg-yellow-950/30 dark:border-yellow-900 dark:text-yellow-400">
+          <div className="mb-5 rounded-xl bg-saffron-50 border border-saffron-200 px-4 py-3 text-xs text-saffron-700 dark:bg-saffron-950/30 dark:border-saffron-900 dark:text-saffron-400">
             You have {notAttempted} unattempted question{notAttempted > 1 ? 's' : ''}. Unattempted questions score 0.
           </div>
         )}
 
         {error && (
-          <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+          <div role="alert" className="notice notice-error mb-4">
             {error}
           </div>
         )}
@@ -348,7 +348,7 @@ function SubmitModal({
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="btn btn-secondary flex-1"
           >
             Review Again
           </button>
@@ -356,7 +356,7 @@ function SubmitModal({
             type="button"
             onClick={onConfirm}
             disabled={submitting}
-            className="flex-1 rounded-xl bg-brand-700 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 transition-colors disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700"
+            className="btn btn-primary flex-1"
           >
             {submitting ? 'Submitting…' : unsaved > 0 ? 'Submit anyway' : 'Confirm Submit'}
           </button>
@@ -368,8 +368,8 @@ function SubmitModal({
 
 function SumRow({ label, value, color }: { label: string; value: number; color: string }) {
   return (
-    <div className="flex justify-between items-center py-2 border-b border-slate-50 dark:border-slate-700">
-      <span className="text-sm text-slate-600 dark:text-slate-300">{label}</span>
+    <div className="flex justify-between items-center py-2 border-b border-ink-50 dark:border-ink-700">
+      <span className="text-sm text-ink-600 dark:text-ink-300">{label}</span>
       <span className={`text-sm font-bold ${color}`}>{value}</span>
     </div>
   );
@@ -379,22 +379,22 @@ function SumRow({ label, value, color }: { label: string; value: number; color: 
 
 function TimeUpOverlay({ message, failed, onRetry }: { message: string; failed: boolean; onRetry: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 px-4" role="alertdialog" aria-modal="true" aria-live="assertive">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl dark:bg-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/70 px-4" role="alertdialog" aria-modal="true" aria-live="assertive">
+      <div className="w-full max-w-sm rounded-xl bg-white p-6 text-center shadow-xl dark:bg-ink-800">
         <p className="text-3xl" aria-hidden>
           ⏰
         </p>
-        <h2 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">Time's up</h2>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{message}</p>
+        <h2 className="mt-2 text-lg font-bold text-ink-900 dark:text-white">Time's up</h2>
+        <p className="mt-2 text-sm text-ink-600 dark:text-ink-300">{message}</p>
         {failed ? (
           <>
-            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-3 text-xs text-ink-500 dark:text-ink-400">
               Your saved answers are safe on the server. Your result will be ready as soon as the connection is back.
             </p>
             <button
               type="button"
               onClick={onRetry}
-              className="mt-4 w-full rounded-xl bg-brand-700 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 dark:bg-brand-600"
+              className="btn btn-primary mt-4 w-full"
             >
               Try again now
             </button>
@@ -412,11 +412,11 @@ function TimeUpOverlay({ message, failed, onRetry }: { message: string; failed: 
 function SaveIndicator({ status, unsaved }: { status: OutboxStatus; unsaved: number }) {
   if (status === 'idle') return null;
   const view: Record<Exclude<OutboxStatus, 'idle'>, [string, string]> = {
-    saving: ['Saving…', 'text-slate-400 dark:text-slate-500'],
-    saved: ['✓ All answers saved', 'text-green-600 dark:text-green-400'],
+    saving: ['Saving…', 'text-ink-400 dark:text-ink-500'],
+    saved: ['✓ All answers saved', 'text-brand-600 dark:text-brand-400'],
     retrying: [
       `⚠ ${unsaved} not saved yet — retrying`,
-      'text-amber-600 dark:text-amber-400',
+      'text-saffron-600 dark:text-saffron-400',
     ],
     'signed-out': ['Signed out — answers kept on this device', 'text-red-600 dark:text-red-400'],
     closed: ['Time is over', 'text-red-600 dark:text-red-400'],
@@ -708,8 +708,8 @@ export function ExamRunnerPage() {
 
   if (loadError) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-white px-4 dark:bg-slate-900">
-        <div className="max-w-sm rounded-xl border border-red-200 bg-red-50 px-6 py-4 text-center text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+      <div className="fixed inset-0 flex items-center justify-center bg-white px-4 dark:bg-ink-900">
+        <div className="notice notice-error max-w-sm text-center">
           {loadError}
           <button
             type="button"
@@ -725,7 +725,7 @@ export function ExamRunnerPage() {
 
   if (!attempt) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-white text-slate-400 text-sm dark:bg-slate-900 dark:text-slate-500">
+      <div className="fixed inset-0 flex items-center justify-center bg-white text-ink-400 text-sm dark:bg-ink-900 dark:text-ink-500">
         Loading exam...
       </div>
     );
@@ -743,11 +743,11 @@ export function ExamRunnerPage() {
     'inline-flex items-center justify-center gap-1 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-40 md:py-2 md:text-xs';
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-slate-50 overflow-hidden dark:bg-slate-950">
+    <div className="fixed inset-0 flex flex-col bg-ink-50 overflow-hidden dark:bg-ink-950">
       {/* ── Top bar ── */}
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 shadow-sm sm:px-4 dark:border-slate-800 dark:bg-slate-900">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-ink-200 bg-white px-3 shadow-card sm:px-4 dark:border-ink-800 dark:bg-ink-900">
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{attempt.test.name}</h1>
+          <h1 className="truncate text-sm font-semibold text-ink-800 dark:text-ink-100">{attempt.test.name}</h1>
           <SaveIndicator status={saveStatus} unsaved={unsavedCount} />
         </div>
         <div
@@ -758,8 +758,8 @@ export function ExamRunnerPage() {
             timerCritical
               ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400'
               : timerWarning
-                ? 'bg-yellow-50 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-400'
-                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+                ? 'bg-saffron-50 text-saffron-700 dark:bg-saffron-950/40 dark:text-saffron-400'
+                : 'bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200',
           ].join(' ')}
         >
           <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -775,7 +775,7 @@ export function ExamRunnerPage() {
           aria-label={`All questions: ${summary.answered} of ${summary.total} answered`}
           aria-haspopup="dialog"
           aria-expanded={paletteOpen}
-          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 md:hidden dark:border-slate-700 dark:text-slate-200"
+          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-ink-200 px-2.5 py-1.5 text-xs font-semibold text-ink-700 md:hidden dark:border-ink-700 dark:text-ink-200"
         >
           <span className="tabular-nums">
             {summary.answered}/{summary.total}
@@ -787,7 +787,7 @@ export function ExamRunnerPage() {
       </header>
 
       {saveStatus === 'signed-out' && (
-        <div role="alert" className="shrink-0 border-b border-red-200 bg-red-50 px-4 py-2 text-center text-xs font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400">
+        <div role="alert" className="notice notice-error shrink-0 text-center">
           You were signed out. Your answers are kept on this device.{' '}
           <Link to={ROUTES.STUDENT_LOGIN} className="underline">
             Sign in again
@@ -799,7 +799,7 @@ export function ExamRunnerPage() {
       {integrity.incidents > 0 && (
         <div
           role="alert"
-          className="shrink-0 border-b border-red-200 bg-red-50 px-4 py-2 text-center text-xs font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
+          className="notice notice-error shrink-0 text-center"
         >
           ⚑ You left the exam screen {integrity.incidents === 1 ? 'once' : `${integrity.incidents} times`}. Your teacher can see this.
         </div>
@@ -814,20 +814,20 @@ export function ExamRunnerPage() {
               <span className="rounded-full bg-brand-700 px-3 py-0.5 text-xs font-bold text-white dark:bg-brand-600">
                 Q{currentIndex + 1}
               </span>
-              <span className="text-xs text-slate-400 dark:text-slate-500">
+              <span className="text-xs text-ink-400 dark:text-ink-500">
                 {currentIndex + 1} / {questions.length}
               </span>
               {isMarked && (
-                <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-[11px] font-semibold text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300">
+                <span className="rounded-full bg-saffron-100 px-2 py-0.5 text-[11px] font-semibold text-saffron-800 dark:bg-saffron-900/40 dark:text-saffron-300">
                   Marked for review
                 </span>
               )}
-              <span className="ml-auto text-xs text-slate-400 capitalize dark:text-slate-500">
+              <span className="ml-auto text-xs text-ink-400 capitalize dark:text-ink-500">
                 {currentQ.questionType.toLowerCase().replace('_', ' ')}
               </span>
             </div>
 
-            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-800/60">
+            <div className="card p-4 sm:p-6">
               <QuestionPanel
                 key={currentQ.id}
                 question={currentQ}
@@ -839,12 +839,12 @@ export function ExamRunnerPage() {
           </div>
 
           {/* Action bar — phones: Prev | Review | Next, full width at the bottom */}
-          <div className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-6 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex shrink-0 items-center gap-2 border-t border-ink-200 bg-white px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-6 dark:border-ink-800 dark:bg-ink-900">
             <button
               type="button"
               onClick={() => goTo(currentIndex - 1)}
               disabled={currentIndex === 0}
-              className={`${btn} order-1 flex-1 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 md:order-2 md:flex-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700`}
+              className={`${btn} order-1 flex-1 border-ink-200 bg-white text-ink-600 hover:bg-ink-50 md:order-2 md:flex-none dark:border-ink-700 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700`}
             >
               ← <span>Prev<span className="hidden md:inline">ious</span></span>
             </button>
@@ -857,8 +857,8 @@ export function ExamRunnerPage() {
                 btn,
                 'order-2 flex-1 md:order-1 md:mr-auto md:flex-none',
                 isMarked
-                  ? 'border-yellow-400 bg-yellow-400 text-slate-900 hover:bg-yellow-300'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-yellow-300 hover:bg-yellow-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-yellow-700 dark:hover:bg-yellow-950/20',
+                  ? 'border-saffron-400 bg-saffron-400 text-ink-900 hover:bg-saffron-300'
+                  : 'border-ink-200 bg-white text-ink-600 hover:border-saffron-300 hover:bg-saffron-50 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-300 dark:hover:border-saffron-700 dark:hover:bg-saffron-950/20',
               ].join(' ')}
             >
               {isMarked ? '★' : '☆'} <span>Review<span className="hidden md:inline">{isMarked ? 'ed' : ' later'}</span></span>
@@ -876,7 +876,7 @@ export function ExamRunnerPage() {
                 type="button"
                 onClick={openSubmit}
                 disabled={locked}
-                className={`${btn} order-3 flex-1 border-green-600 bg-green-600 text-white hover:bg-green-700 md:flex-none dark:border-green-700 dark:bg-green-700 dark:hover:bg-green-600`}
+                className={`${btn} order-3 flex-1 border-brand-600 bg-brand-600 text-white hover:bg-brand-700 md:flex-none dark:border-brand-700 dark:bg-brand-700 dark:hover:bg-brand-600`}
               >
                 Submit
               </button>
@@ -885,17 +885,17 @@ export function ExamRunnerPage() {
         </div>
 
         {/* ── Question palette: sidebar on laptops ── */}
-        <aside className="hidden md:flex w-72 shrink-0 flex-col border-l border-slate-200 bg-white p-4 overflow-y-auto dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        <aside className="hidden md:flex w-72 shrink-0 flex-col border-l border-ink-200 bg-white p-4 overflow-y-auto dark:border-ink-800 dark:bg-ink-900">
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-400 dark:text-ink-500">
             Question Palette
           </h2>
           <QuestionPalette statuses={statuses} summary={summary} currentIndex={currentIndex} onGo={goTo} />
-          <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="mt-auto pt-4 border-t border-ink-100 dark:border-ink-800">
             <button
               type="button"
               onClick={openSubmit}
               disabled={locked}
-              className="w-full rounded-xl bg-green-600 py-2.5 text-xs font-semibold text-white hover:bg-green-700 transition-colors disabled:opacity-50 dark:bg-green-700 dark:hover:bg-green-600"
+              className="w-full rounded-xl bg-brand-600 py-2.5 text-xs font-semibold text-white hover:bg-brand-700 transition-colors disabled:opacity-50 dark:bg-brand-700 dark:hover:bg-brand-600"
             >
               Submit Exam
             </button>

@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Button';
+import { Icon } from '../../components/ui/Icon';
 import { ROUTES } from '../../routes';
 import { BRAND } from '../../config/brand';
 import { registerStudent, registerTeacher, warmUpServer } from '../../lib/auth.api';
@@ -72,52 +73,6 @@ type Role = 'STUDENT' | 'TEACHER' | 'ORGANISATION';
 
 // ─── Icon components ──────────────────────────────────────────────────────────
 
-function StudentIcon() {
-  return (
-    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" className="text-brand-700">
-      <path
-        d="M16 4L28 10v2L16 18 4 12v-2L16 4z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-        fill="none"
-      />
-      <path
-        d="M8 14v8c0 2.5 3.6 4 8 4s8-1.5 8-4v-8"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function TeacherIcon() {
-  return (
-    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" className="text-violet-600">
-      <rect x="4" y="5" width="20" height="15" rx="2" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M10 20v5M22 20v5M7 25h18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M10 12h8M10 9h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <circle cx="26" cy="10" r="4" fill="currentColor" fillOpacity=".12" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M25 10l1 1 2-2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function OrganisationIcon() {
-  return (
-    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" className="text-amber-600">
-      <path
-        d="M6 28V8l10-5 10 5v20"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path d="M12 14h1m6 0h1m-8 5h1m6 0h1m-5 9v-6h2v6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function ArrowLeftIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -130,54 +85,38 @@ function ArrowLeftIcon() {
 
 function RoleSelector({ onSelect }: { onSelect: (role: Role) => void }) {
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white px-6 py-9 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
-      {/* Header */}
-      <div className="mb-8 text-center">
-        <p className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-brand-600 dark:text-brand-400">
-          Join {BRAND.name}
-        </p>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Who are you?
-        </h1>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Pick your role to get started
-        </p>
-      </div>
+    <div>
+      <h1 className="font-display text-[28px] font-extrabold tracking-tight text-ink-900 dark:text-white">
+        Create your account
+      </h1>
+      <p className="mt-2 text-[15px] text-ink-500 dark:text-ink-400">How will you use {BRAND.name}?</p>
 
-      {/* Role cards */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+      <div className="mt-8 space-y-3">
         <RoleCard
-          icon={<StudentIcon />}
-          title="Student"
-          description="Access tests, track progress and practice JEE problems"
-          accent="brand"
+          icon="book"
+          title="I’m a student"
+          description="Write tests, see your results and review every answer"
           onClick={() => onSelect('STUDENT')}
         />
         <RoleCard
-          icon={<TeacherIcon />}
-          title="Teacher"
-          description="Create tests, manage batches and monitor student progress"
-          accent="violet"
+          icon="clipboard"
+          title="I’m a teacher"
+          description="Create tests, manage batches and follow your students"
           onClick={() => onSelect('TEACHER')}
         />
         <RoleCard
-          icon={<OrganisationIcon />}
-          title="School"
-          description="Register your school so teachers can join it"
-          accent="amber"
+          icon="building"
+          title="I’m registering a school"
+          description="Add your school or institute so its teachers can join"
           onClick={() => onSelect('ORGANISATION')}
         />
       </div>
 
-      {/* Footer */}
-      <p className="mt-8 text-center text-sm text-slate-500 dark:text-slate-400">
+      <p className="mt-8 text-sm text-ink-500 dark:text-ink-400">
         Already have an account?{' '}
-        <Link
-          to={ROUTES.STUDENT_LOGIN}
-          className="font-semibold text-brand-700 hover:text-brand-800 transition-colors dark:text-brand-400 dark:hover:text-brand-300"
-        >
-          Log in
-        </Link>
+        <Link to={ROUTES.STUDENT_LOGIN} className="link">Student login</Link>
+        {' · '}
+        <Link to={ROUTES.TEACHER_LOGIN} className="link">Teacher login</Link>
       </p>
     </div>
   );
@@ -187,54 +126,26 @@ function RoleCard({
   icon,
   title,
   description,
-  accent,
   onClick,
 }: {
-  icon: React.ReactNode;
+  icon: 'book' | 'clipboard' | 'building';
   title: string;
   description: string;
-  accent: 'brand' | 'violet' | 'amber';
   onClick: () => void;
 }) {
-  const ringColor = {
-    brand: 'hover:border-brand-400 hover:ring-brand-100 dark:hover:border-brand-500 dark:hover:ring-brand-950/40',
-    violet: 'hover:border-violet-400 hover:ring-violet-100 dark:hover:border-violet-500 dark:hover:ring-violet-950/40',
-    amber: 'hover:border-amber-400 hover:ring-amber-100 dark:hover:border-amber-500 dark:hover:ring-amber-950/40',
-  }[accent];
-  const bgHover = {
-    brand: 'hover:bg-brand-50 dark:hover:bg-brand-950/20',
-    violet: 'hover:bg-violet-50 dark:hover:bg-violet-950/20',
-    amber: 'hover:bg-amber-50 dark:hover:bg-amber-950/20',
-  }[accent];
-  const btnColor = {
-    brand: 'bg-brand-700 hover:bg-brand-800 text-white dark:bg-brand-600 dark:hover:bg-brand-700',
-    violet: 'bg-violet-600 hover:bg-violet-700 text-white',
-    amber: 'bg-amber-600 hover:bg-amber-700 text-white',
-  }[accent];
-  const iconBg = {
-    brand: 'bg-brand-50 dark:bg-brand-950/40',
-    violet: 'bg-violet-50 dark:bg-violet-950/40',
-    amber: 'bg-amber-50 dark:bg-amber-950/40',
-  }[accent];
-
   return (
     <button
       onClick={onClick}
-      className={[
-        'group flex min-w-0 flex-1 flex-col items-start rounded-2xl border border-slate-200 p-4 text-left',
-        'outline-none ring-2 ring-transparent transition-all duration-150',
-        'dark:border-slate-700',
-        ringColor,
-        bgHover,
-        'focus-visible:ring-offset-2',
-      ].join(' ')}
+      className="group flex w-full items-center gap-4 rounded-xl border border-ink-200 bg-white p-4 text-left transition-colors hover:border-brand-600 hover:bg-brand-50/40 dark:border-ink-700 dark:bg-ink-900 dark:hover:border-brand-500 dark:hover:bg-brand-950/30"
     >
-      <div className={`mb-4 rounded-xl p-2.5 ${iconBg}`}>{icon}</div>
-      <p className="text-base font-bold text-slate-900 dark:text-white">{title}</p>
-      <p className="mt-1 flex-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{description}</p>
-      <div className={`mt-5 w-full rounded-xl px-3 py-2.5 text-center text-sm font-semibold transition-colors ${btnColor}`}>
-        Continue as {title}
-      </div>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-ink-50 text-ink-700 transition-colors group-hover:bg-brand-700 group-hover:text-white dark:bg-ink-800 dark:text-ink-200">
+        <Icon name={icon} size={20} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-[15px] font-bold text-ink-900 dark:text-white">{title}</span>
+        <span className="mt-0.5 block text-[13px] leading-snug text-ink-500 dark:text-ink-400">{description}</span>
+      </span>
+      <Icon name="chevronRight" size={18} className="shrink-0 text-ink-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-700 dark:text-ink-600" />
     </button>
   );
 }
@@ -271,24 +182,21 @@ function StudentSignupForm({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white px-8 py-9 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
+    <div className="">
       {/* Back + header */}
       <div className="mb-7">
         <button
           onClick={onBack}
-          className="mb-5 flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors dark:text-slate-400 dark:hover:text-white"
+          className="mb-5 flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-900 transition-colors dark:text-ink-400 dark:hover:text-white"
         >
           <ArrowLeftIcon />
           Back
         </button>
-        <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-950/40 dark:text-brand-400">
-          <StudentIcon />
-          Student
-        </span>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <p className="eyebrow mb-2">Student account</p>
+        <h1 className="font-display text-[28px] font-extrabold tracking-tight text-ink-900 dark:text-white">
           Create your account
         </h1>
-        <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400">
           Already have an account?{' '}
           <Link
             to={ROUTES.STUDENT_LOGIN}
@@ -300,7 +208,7 @@ function StudentSignupForm({ onBack }: { onBack: () => void }) {
       </div>
 
       {serverError && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+        <div role="alert" className="notice notice-error mb-5">
           {serverError}
         </div>
       )}
@@ -383,7 +291,7 @@ function StudentSignupForm({ onBack }: { onBack: () => void }) {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
+      <p className="mt-6 text-center text-xs text-ink-400 dark:text-ink-500">
         By signing up you agree to our Terms of Service and Privacy Policy.
       </p>
     </div>
@@ -435,23 +343,20 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white px-8 py-9 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
+    <div className="">
       <div className="mb-7">
         <button
           onClick={onBack}
-          className="mb-5 flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors dark:text-slate-400 dark:hover:text-white"
+          className="mb-5 flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-900 transition-colors dark:text-ink-400 dark:hover:text-white"
         >
           <ArrowLeftIcon />
           Back
         </button>
-        <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700 dark:bg-violet-950/40 dark:text-violet-400">
-          <TeacherIcon />
-          Teacher
-        </span>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <p className="eyebrow mb-2">Teacher account</p>
+        <h1 className="font-display text-[28px] font-extrabold tracking-tight text-ink-900 dark:text-white">
           Create your account
         </h1>
-        <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400">
           Already have an account?{' '}
           <Link
             to={ROUTES.TEACHER_LOGIN}
@@ -463,7 +368,7 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
       </div>
 
       {serverError && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+        <div role="alert" className="notice notice-error mb-5">
           {serverError}
         </div>
       )}
@@ -529,7 +434,7 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
             ))}
           </select>
           {!loadingOrgs && organisations.length === 0 && (
-            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+            <p className="mt-1 text-xs text-ink-400 dark:text-ink-500">
               No schools exist yet.{' '}
               <button
                 type="button"
@@ -556,7 +461,7 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
               autoComplete="username"
               className={`${inputClass(!!errors.username)} min-w-0 rounded-r-none`}
             />
-            <span className="flex max-w-[55%] shrink-0 items-center truncate rounded-r-xl border border-l-0 border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+            <span className="flex max-w-[55%] shrink-0 items-center truncate rounded-r-lg border border-l-0 border-ink-200 bg-ink-50 px-3 text-sm font-medium text-ink-500 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-400">
               @{selectedSchool?.slug ?? 'school'}
             </span>
           </div>
@@ -581,7 +486,7 @@ function TeacherSignupForm({ onBack }: { onBack: () => void }) {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
+      <p className="mt-6 text-center text-xs text-ink-400 dark:text-ink-500">
         By signing up you agree to our Terms of Service and Privacy Policy.
       </p>
     </div>
@@ -612,18 +517,18 @@ function OrganisationSignupForm({ onBack }: { onBack: () => void }) {
 
   if (created) {
     return (
-      <div className="rounded-2xl border border-slate-100 bg-white px-8 py-9 text-center shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 dark:bg-amber-950/40">
-          <OrganisationIcon />
+      <div className="text-center">
+        <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-400">
+          <Icon name="checkCircle" size={24} />
         </div>
-        <h1 className="text-xl font-bold text-slate-900 dark:text-white">"{created.name}" is registered</h1>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink-900 dark:text-white">{created.name} is registered</h1>
+        <p className="mt-2 text-sm text-ink-500 dark:text-ink-400">
           Teachers can now select {created.name} from the school dropdown when they sign up.
           Their usernames will end in <span className="font-semibold">@{created.slug}</span>.
         </p>
         <Link
           to={ROUTES.TEACHER_LOGIN}
-          className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-700"
+          className="btn btn-primary btn-lg mt-7 w-full"
         >
           Continue to Teacher Signup
         </Link>
@@ -632,29 +537,26 @@ function OrganisationSignupForm({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white px-8 py-9 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
+    <div className="">
       <div className="mb-7">
         <button
           onClick={onBack}
-          className="mb-5 flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors dark:text-slate-400 dark:hover:text-white"
+          className="mb-5 flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-900 transition-colors dark:text-ink-400 dark:hover:text-white"
         >
           <ArrowLeftIcon />
           Back
         </button>
-        <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
-          <OrganisationIcon />
-          School
-        </span>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <p className="eyebrow mb-2">New school</p>
+        <h1 className="font-display text-[28px] font-extrabold tracking-tight text-ink-900 dark:text-white">
           Register your school
         </h1>
-        <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400">
           Once registered, your teachers can select it during their own signup.
         </p>
       </div>
 
       {serverError && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+        <div role="alert" className="notice notice-error mb-5">
           {serverError}
         </div>
       )}
@@ -671,7 +573,7 @@ function OrganisationSignupForm({ onBack }: { onBack: () => void }) {
         </FormField>
 
         <Button type="submit" size="lg" loading={isSubmitting} className="w-full mt-2">
-          Register School →
+          Register school
         </Button>
       </form>
     </div>
@@ -694,27 +596,19 @@ function FormField({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">{label}</label>
+        <label className="text-[13px] font-semibold text-ink-700 dark:text-ink-200">{label}</label>
         {hint && !error && (
-          <span className="text-xs text-slate-400 dark:text-slate-500">{hint}</span>
+          <span className="text-xs text-ink-400 dark:text-ink-500">{hint}</span>
         )}
       </div>
       {children}
-      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
     </div>
   );
 }
 
 function inputClass(hasError: boolean) {
-  return [
-    'w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 outline-none dark:text-white',
-    'placeholder:text-slate-400 dark:placeholder:text-slate-500',
-    'focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 dark:focus:ring-brand-500 dark:focus:ring-offset-slate-800',
-    'transition-colors duration-150',
-    hasError
-      ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/30'
-      : 'border-slate-200 bg-white focus:border-brand-400 dark:border-slate-700 dark:bg-slate-900 dark:focus:border-brand-500',
-  ].join(' ');
+  return hasError ? 'input input-error' : 'input';
 }
 
 // ─── Root ─────────────────────────────────────────────────────────────────────

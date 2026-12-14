@@ -29,10 +29,10 @@ export function InstituteCard({
   return (
     <div
       className={[
-        'flex flex-col rounded-2xl border bg-white p-5 shadow-sm transition-colors dark:bg-slate-800/60',
+        'flex flex-col rounded-2xl border bg-white p-5 shadow-sm transition-colors dark:bg-ink-800/60',
         highlighted
           ? 'border-brand-300 ring-1 ring-brand-200 dark:border-brand-700 dark:ring-brand-900'
-          : 'border-slate-100 dark:border-slate-800',
+          : 'border-ink-100 dark:border-ink-800',
       ].join(' ')}
     >
       <div className="flex items-start gap-4">
@@ -40,12 +40,12 @@ export function InstituteCard({
           {initials(institute.name)}
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-base font-semibold text-slate-900 dark:text-white">{institute.name}</h3>
+          <h3 className="section-title truncate">{institute.name}</h3>
           <p className="text-sm font-medium text-brand-700 dark:text-brand-400">@{institute.slug}</p>
         </div>
       </div>
 
-      <dl className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+      <dl className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500 dark:text-ink-400">
         <div>
           <dt className="sr-only">Teachers</dt>
           <dd>{plural(institute.teacherCount, 'teacher')}</dd>

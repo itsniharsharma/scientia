@@ -160,7 +160,7 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
 
       {/* Question type */}
       <div className="flex flex-col gap-1.5">
-        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Question type</p>
+        <p className="text-sm font-medium text-ink-700 dark:text-ink-200">Question type</p>
         <div className="flex gap-4">
           {(['SINGLE_CHOICE', 'MULTI_CHOICE', 'INTEGER'] as const).map((t) => (
             <label key={t} className="flex cursor-pointer items-center gap-2">
@@ -168,9 +168,9 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
                 type="radio"
                 value={t}
                 {...register('questionType')}
-                className="h-4 w-4 border-slate-300 text-brand-700 focus:ring-brand-700 dark:border-slate-600 dark:bg-slate-800"
+                className="h-4 w-4 border-ink-300 text-brand-700 focus:ring-brand-700 dark:border-ink-600 dark:bg-ink-800"
               />
-              <span className="text-sm text-slate-700 dark:text-slate-200">
+              <span className="text-sm text-ink-700 dark:text-ink-200">
                 {t === 'SINGLE_CHOICE' ? 'Single Choice' : t === 'MULTI_CHOICE' ? 'Multiple Choice' : 'Integer'}
               </span>
             </label>
@@ -179,21 +179,21 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
       </div>
 
       {/* Question content */}
-      <div className="flex flex-col gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/60">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+      <div className="flex flex-col gap-3 rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-ink-700 dark:bg-ink-900/60">
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
           Question content
         </p>
 
         {/* Question text */}
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Question text</label>
+          <label className="text-sm font-medium text-ink-700 dark:text-ink-200">Question text</label>
           <textarea
             rows={3}
             placeholder="Enter the question…"
             className={[
-              'rounded-md border px-3 py-2 text-sm text-slate-900 placeholder-slate-400 resize-none dark:bg-slate-800 dark:text-white dark:placeholder-slate-500',
+              'rounded-md border px-3 py-2 text-sm text-ink-900 placeholder-ink-400 resize-none dark:bg-ink-800 dark:text-white dark:placeholder-ink-500',
               'focus:outline-none focus:ring-2 focus:ring-brand-700 focus:border-transparent dark:focus:ring-brand-500',
-              errors.questionText ? 'border-red-500 dark:border-red-600' : 'border-slate-300 dark:border-slate-600',
+              errors.questionText ? 'border-red-500 dark:border-red-600' : 'border-ink-300 dark:border-ink-600',
             ].join(' ')}
             {...register('questionText')}
           />
@@ -221,17 +221,17 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
 
         {/* LaTeX content */}
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
+          <label className="text-sm font-medium text-ink-700 dark:text-ink-200">
             LaTeX content{' '}
-            <span className="text-xs font-normal text-slate-400 dark:text-slate-500">(optional — rendered with KaTeX)</span>
+            <span className="text-xs font-normal text-ink-400 dark:text-ink-500">(optional — rendered with KaTeX)</span>
           </label>
           <textarea
             rows={3}
             placeholder="\frac{d}{dx}\left(x^n\right) = nx^{n-1}"
             className={[
-              'rounded-md border px-3 py-2 text-sm font-mono text-slate-900 placeholder-slate-400 resize-y dark:bg-slate-800 dark:text-white dark:placeholder-slate-500',
+              'rounded-md border px-3 py-2 text-sm font-mono text-ink-900 placeholder-ink-400 resize-y dark:bg-ink-800 dark:text-white dark:placeholder-ink-500',
               'focus:outline-none focus:ring-2 focus:ring-brand-700 focus:border-transparent dark:focus:ring-brand-500',
-              errors.latexContent ? 'border-red-500 dark:border-red-600' : 'border-slate-300 dark:border-slate-600',
+              errors.latexContent ? 'border-red-500 dark:border-red-600' : 'border-ink-300 dark:border-ink-600',
             ].join(' ')}
             {...register('latexContent')}
           />
@@ -251,18 +251,18 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
 
       {/* INTEGER answer */}
       {questionType === 'INTEGER' && (
-        <div className="flex flex-col gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/60">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Answer</p>
+        <div className="flex flex-col gap-3 rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-ink-700 dark:bg-ink-900/60">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">Answer</p>
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Correct integer answer</label>
+            <label className="text-sm font-medium text-ink-700 dark:text-ink-200">Correct integer answer</label>
             <input
               type="number"
               step="1"
               placeholder="0"
               className={[
-                'rounded-md border px-3 py-2 text-sm text-slate-900 placeholder-slate-400 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500',
+                'rounded-md border px-3 py-2 text-sm text-ink-900 placeholder-ink-400 dark:bg-ink-800 dark:text-white dark:placeholder-ink-500',
                 'focus:outline-none focus:ring-2 focus:ring-brand-700 focus:border-transparent dark:focus:ring-brand-500',
-                errors.integerAnswer ? 'border-red-500 dark:border-red-600' : 'border-slate-300 dark:border-slate-600',
+                errors.integerAnswer ? 'border-red-500 dark:border-red-600' : 'border-ink-300 dark:border-ink-600',
               ].join(' ')}
               {...register('integerAnswer', { valueAsNumber: true })}
             />
@@ -275,8 +275,8 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
 
       {/* Choice options */}
       {isChoiceType && (
-        <div className="flex flex-col gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/60">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <div className="flex flex-col gap-3 rounded-md border border-ink-200 bg-ink-50 p-4 dark:border-ink-700 dark:bg-ink-900/60">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
             Options
             {questionType === 'SINGLE_CHOICE'
               ? ' — select one correct answer'
@@ -295,7 +295,7 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
             return (
               <div
                 key={field.id}
-                className="flex items-start gap-3 rounded-md border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800"
+                className="flex items-start gap-3 rounded-md border border-ink-200 bg-white p-3 dark:border-ink-700 dark:bg-ink-800"
               >
                 {/* Correct indicator */}
                 <div className="flex flex-col items-center gap-1 pt-6">
@@ -305,7 +305,7 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
                       name="question-correct"
                       checked={isCorrect}
                       onChange={() => handleSingleCorrect(index)}
-                      className="h-4 w-4 border-slate-300 text-brand-700 focus:ring-brand-700 dark:border-slate-600 dark:bg-slate-900"
+                      className="h-4 w-4 border-ink-300 text-brand-700 focus:ring-brand-700 dark:border-ink-600 dark:bg-ink-900"
                       aria-label={`Mark option ${index + 1} as correct`}
                     />
                   ) : (
@@ -313,25 +313,25 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
                       type="checkbox"
                       checked={isCorrect}
                       onChange={(e) => handleMultiCorrect(index, e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-700 dark:border-slate-600 dark:bg-slate-900"
+                      className="h-4 w-4 rounded border-ink-300 text-brand-700 focus:ring-brand-700 dark:border-ink-600 dark:bg-ink-900"
                       aria-label={`Mark option ${index + 1} as correct`}
                     />
                   )}
-                  <span className="text-xs text-slate-400 dark:text-slate-500">{isCorrect ? '✓' : ''}</span>
+                  <span className="text-xs text-ink-400 dark:text-ink-500">{isCorrect ? '✓' : ''}</span>
                 </div>
 
                 {/* Option content */}
                 <div className="flex-1 space-y-2">
                   <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                    <label className="text-sm font-medium text-ink-700 dark:text-ink-200">
                       Option {index + 1} text
                     </label>
                     <input
                       placeholder="Option text…"
                       className={[
-                        'rounded-md border px-3 py-2 text-sm text-slate-900 placeholder-slate-400 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500',
+                        'rounded-md border px-3 py-2 text-sm text-ink-900 placeholder-ink-400 dark:bg-ink-900 dark:text-white dark:placeholder-ink-500',
                         'focus:outline-none focus:ring-2 focus:ring-brand-700 focus:border-transparent dark:focus:ring-brand-500',
-                        optErrors?.optionText ? 'border-red-500 dark:border-red-600' : 'border-slate-300 dark:border-slate-600',
+                        optErrors?.optionText ? 'border-red-500 dark:border-red-600' : 'border-ink-300 dark:border-ink-600',
                       ].join(' ')}
                       {...register(`options.${index}.optionText`)}
                     />
@@ -357,17 +357,17 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
                     )}
                   />
                   <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                    <label className="text-sm font-medium text-ink-700 dark:text-ink-200">
                       Option {index + 1} LaTeX{' '}
-                      <span className="text-xs font-normal text-slate-400 dark:text-slate-500">(optional)</span>
+                      <span className="text-xs font-normal text-ink-400 dark:text-ink-500">(optional)</span>
                     </label>
                     <textarea
                       rows={2}
                       placeholder="\int x^2 dx"
                       className={[
-                        'rounded-md border px-3 py-2 text-sm font-mono text-slate-900 placeholder-slate-400 resize-y dark:bg-slate-900 dark:text-white dark:placeholder-slate-500',
+                        'rounded-md border px-3 py-2 text-sm font-mono text-ink-900 placeholder-ink-400 resize-y dark:bg-ink-900 dark:text-white dark:placeholder-ink-500',
                         'focus:outline-none focus:ring-2 focus:ring-brand-700 focus:border-transparent dark:focus:ring-brand-500',
-                        errors.options?.[index]?.latexContent ? 'border-red-500 dark:border-red-600' : 'border-slate-300 dark:border-slate-600',
+                        errors.options?.[index]?.latexContent ? 'border-red-500 dark:border-red-600' : 'border-ink-300 dark:border-ink-600',
                       ].join(' ')}
                       {...register(`options.${index}.latexContent` as FieldPath<CreateTestQuestionInput>)}
                     />
@@ -384,7 +384,7 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
                   <button
                     type="button"
                     onClick={() => { remove(index); void trigger(); }}
-                    className="mt-6 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:text-slate-500 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                    className="mt-6 rounded p-1 text-ink-400 hover:bg-red-50 hover:text-red-500 dark:text-ink-500 dark:hover:bg-red-950/30 dark:hover:text-red-400"
                     aria-label={`Remove option ${index + 1}`}
                   >
                     <svg
@@ -406,7 +406,7 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
           <button
             type="button"
             onClick={addOption}
-            className="flex items-center gap-1.5 self-start rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-sm text-slate-500 hover:border-slate-400 hover:text-slate-700 dark:border-slate-600 dark:text-slate-400 dark:hover:border-slate-500 dark:hover:text-slate-200"
+            className="flex items-center gap-1.5 self-start rounded-md border border-dashed border-ink-300 px-3 py-1.5 text-sm text-ink-500 hover:border-ink-400 hover:text-ink-700 dark:border-ink-600 dark:text-ink-400 dark:hover:border-ink-500 dark:hover:text-ink-200"
           >
             <svg
               className="h-3.5 w-3.5"
@@ -428,7 +428,7 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
         <div className="mt-0.5">
           <input
             type="checkbox"
-            className="h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-700 dark:border-slate-600 dark:bg-slate-800"
+            className="h-4 w-4 rounded border-ink-300 text-brand-700 focus:ring-brand-700 dark:border-ink-600 dark:bg-ink-800"
             {...register('publishToQuestionBank')}
             onChange={(e) => {
               setValue('publishToQuestionBank', e.target.checked);
@@ -440,8 +440,8 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
           />
         </div>
         <div>
-          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Also publish to Question Bank</p>
-          <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
+          <p className="text-sm font-semibold text-ink-800 dark:text-ink-100">Also publish to Question Bank</p>
+          <p className="text-xs text-ink-500 mt-0.5 dark:text-ink-400">
             Creates a permanent copy in the bank so it can be reused in future tests.
           </p>
         </div>
@@ -449,20 +449,20 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
 
       {/* Topic picker — only when publishing */}
       {publishToBank && (
-        <div className="rounded-md border border-slate-200 bg-slate-50 p-4 flex flex-col gap-4 dark:border-slate-700 dark:bg-slate-900/60">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <div className="rounded-md border border-ink-200 bg-ink-50 p-4 flex flex-col gap-4 dark:border-ink-700 dark:bg-ink-900/60">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
             Question Bank Placement
           </p>
 
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Chapter</label>
+            <label className="text-sm font-medium text-ink-700 dark:text-ink-200">Chapter</label>
             <select
               value={chapterId}
               onChange={(e) => {
                 setChapterId(e.target.value);
                 setValue('topicId', undefined);
               }}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:border-transparent dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-brand-500"
+              className="rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:border-transparent dark:border-ink-600 dark:bg-ink-800 dark:text-white dark:focus:ring-brand-500"
             >
               <option value="">Select a chapter…</option>
               {chapters.map((c) => (
@@ -472,11 +472,11 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Topic</label>
+            <label className="text-sm font-medium text-ink-700 dark:text-ink-200">Topic</label>
             <select
               disabled={!chapterId}
               className={[
-                'rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white',
+                'rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 dark:border-ink-600 dark:bg-ink-800 dark:text-white',
                 'focus:outline-none focus:ring-2 focus:ring-brand-700 focus:border-transparent dark:focus:ring-brand-500',
                 !chapterId ? 'opacity-50 cursor-not-allowed' : '',
               ].join(' ')}
@@ -504,12 +504,12 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
       {/* Footer actions */}
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end pt-1">
         {activeUploads > 0 && (
-          <p className="mr-auto text-xs text-slate-500 self-center dark:text-slate-400">Upload in progress…</p>
+          <p className="mr-auto text-xs text-ink-500 self-center dark:text-ink-400">Upload in progress…</p>
         )}
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="btn btn-secondary"
         >
           Cancel
         </button>

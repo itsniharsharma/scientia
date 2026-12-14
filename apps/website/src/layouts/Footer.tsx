@@ -1,104 +1,79 @@
 import { Link } from 'react-router-dom';
 import { Container } from '../components/Container';
+import { Logo } from '../components/ui/Logo';
 import { ROUTES } from '../routes';
 import { BRAND } from '../config/brand';
 
-const quickLinks = [
-  { to: ROUTES.HOME, label: 'Home' },
-  { to: ROUTES.ABOUT, label: 'About' },
-  { to: ROUTES.CONTACT, label: 'Contact' },
-  { to: ROUTES.STUDENT_LOGIN, label: 'Student Login' },
-  { to: ROUTES.TEACHER_LOGIN, label: 'Teacher Login' },
+const COLUMNS = [
+  {
+    title: 'Platform',
+    links: [
+      { to: ROUTES.SIGNUP, label: 'Register your institute' },
+      { to: ROUTES.INSTITUTES, label: 'Institutes on Schoolhunt' },
+      { to: ROUTES.SIGNUP, label: 'Create a student account' },
+    ],
+  },
+  {
+    title: 'Sign in',
+    links: [
+      { to: ROUTES.STUDENT_LOGIN, label: 'Student login' },
+      { to: ROUTES.TEACHER_LOGIN, label: 'Teacher login' },
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      { to: ROUTES.ABOUT, label: 'About us' },
+      { to: ROUTES.CONTACT, label: 'Contact' },
+    ],
+  },
 ];
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <footer className="bg-ink-950 text-ink-300">
       <Container>
-        <div className="grid grid-cols-1 gap-8 py-12 sm:gap-12 sm:py-16 sm:grid-cols-2 md:grid-cols-3">
+        <div className="grid gap-12 py-16 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div>
-            <Link
-              to={ROUTES.HOME}
-              className="flex items-center gap-2.5 text-xl font-bold text-brand-700 dark:text-brand-400"
-            >
-              <HexIcon />
-              {BRAND.name}
+            <Link to={ROUTES.HOME} aria-label="Schoolhunt home">
+              <Logo inverted />
             </Link>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              {BRAND.description}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
-              Quick Links
-            </h3>
-            <ul className="mt-4 space-y-3">
-              {quickLinks.map((link) => (
-                <li key={link.to}>
-                  <Link
-                    to={link.to}
-                    className="text-sm text-slate-600 transition-colors hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-400"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {(BRAND.contact.email || BRAND.contact.phone) && (
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
-                Contact
-              </h3>
-              <ul className="mt-4 space-y-3">
+            <p className="mt-5 max-w-xs text-sm leading-relaxed text-ink-400">{BRAND.description}</p>
+            {(BRAND.contact.email || BRAND.contact.phone) && (
+              <div className="mt-5 space-y-1.5 text-sm">
                 {BRAND.contact.email && (
-                  <li>
-                    <a
-                      href={`mailto:${BRAND.contact.email}`}
-                      className="text-sm text-slate-600 transition-colors hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-400"
-                    >
-                      {BRAND.contact.email}
-                    </a>
-                  </li>
+                  <a href={`mailto:${BRAND.contact.email}`} className="block text-ink-200 hover:text-white">
+                    {BRAND.contact.email}
+                  </a>
                 )}
                 {BRAND.contact.phone && (
-                  <li>
-                    <a
-                      href={`tel:${BRAND.contact.phone.replace(/\s/g, '')}`}
-                      className="text-sm text-slate-600 transition-colors hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-400"
-                    >
-                      {BRAND.contact.phone}
-                    </a>
-                  </li>
+                  <a href={`tel:${BRAND.contact.phone.replace(/\s/g, '')}`} className="block text-ink-200 hover:text-white">
+                    {BRAND.contact.phone}
+                  </a>
                 )}
+              </div>
+            )}
+          </div>
+          {COLUMNS.map((col) => (
+            <div key={col.title}>
+              <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-500">{col.title}</h3>
+              <ul className="mt-4 space-y-3">
+                {col.links.map((l) => (
+                  <li key={l.label}>
+                    <Link to={l.to} className="text-sm text-ink-300 transition-colors hover:text-white">
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
-          )}
+          ))}
         </div>
-
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-100 py-6 sm:flex-row dark:border-slate-800">
-          <p className="text-sm text-slate-400 dark:text-slate-500">
-            © {new Date().getFullYear()} {BRAND.name}. All rights reserved.
-          </p>
-          <p className="text-sm text-slate-400 dark:text-slate-500">{BRAND.tagline}</p>
+        <div className="flex flex-col gap-3 border-t border-white/10 py-6 text-[13px] text-ink-500 sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} {BRAND.name}. All rights reserved.</p>
+          <p>{BRAND.tagline}</p>
         </div>
       </Container>
     </footer>
-  );
-}
-
-function HexIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 22 22" fill="none">
-      <path
-        d="M11 1.5L19.66 6.5V16.5L11 21.5L2.34 16.5V6.5L11 1.5Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <circle cx="11" cy="11" r="2.5" fill="currentColor" />
-    </svg>
   );
 }

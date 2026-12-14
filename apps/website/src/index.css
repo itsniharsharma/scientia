@@ -9,6 +9,7 @@
 
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
   html, body, #root {
@@ -20,14 +21,102 @@
   body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    @apply bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100;
+    font-feature-settings: 'cv11', 'ss01', 'ss03';
+    @apply bg-white text-ink-900 dark:bg-ink-950 dark:text-ink-100;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display;
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    @apply bg-brand-100 text-brand-900;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-600 ring-offset-2 ring-offset-white dark:ring-brand-400 dark:ring-offset-ink-950;
   }
 }
 
-/* KaTeX renders its own markup via dangerouslySetInnerHTML with a hardcoded
-   black text color from its stylesheet — Tailwind's dark: variant can't
-   reach into that, so it's overridden directly here or math becomes
-   invisible on dark surfaces. */
+@layer components {
+  /* ── Buttons ─────────────────────────────────────────────────────────── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold
+      transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-sm { @apply px-3 py-1.5 text-[13px]; }
+  .btn-lg { @apply px-6 py-3.5 text-[15px]; }
+  .btn-primary {
+    @apply bg-brand-700 text-white hover:bg-brand-800 active:bg-brand-900 dark:bg-brand-600 dark:hover:bg-brand-700;
+  }
+  .btn-dark {
+    @apply bg-ink-900 text-white hover:bg-ink-800 dark:bg-white dark:text-ink-900 dark:hover:bg-ink-100;
+  }
+  .btn-secondary {
+    @apply border border-ink-200 bg-white text-ink-800 hover:border-ink-300 hover:bg-ink-50
+      dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:hover:bg-ink-800;
+  }
+  .btn-ghost {
+    @apply text-ink-700 hover:bg-ink-100 dark:text-ink-200 dark:hover:bg-ink-800;
+  }
+  .btn-danger {
+    @apply border border-red-200 bg-white text-red-600 hover:bg-red-50 dark:border-red-900 dark:bg-transparent dark:text-red-400 dark:hover:bg-red-950/40;
+  }
+
+  /* ── Surfaces ────────────────────────────────────────────────────────── */
+  .card {
+    @apply rounded-xl border border-ink-100 bg-white shadow-card dark:border-ink-800 dark:bg-ink-900;
+  }
+  .card-hover {
+    @apply transition-[border-color,box-shadow] duration-150 hover:border-ink-200 hover:shadow-lift dark:hover:border-ink-700;
+  }
+  .divider { @apply border-ink-100 dark:border-ink-800; }
+
+  /* ── Forms ───────────────────────────────────────────────────────────── */
+  .label { @apply mb-1.5 block text-[13px] font-semibold text-ink-700 dark:text-ink-200; }
+  .input {
+    @apply w-full rounded-lg border border-ink-200 bg-white px-3.5 py-2.5 text-sm text-ink-900 outline-none
+      transition-colors placeholder:text-ink-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/10
+      disabled:bg-ink-50 disabled:text-ink-500
+      dark:border-ink-700 dark:bg-ink-900 dark:text-white dark:placeholder:text-ink-500 dark:focus:border-brand-400 dark:focus:ring-brand-400/15;
+  }
+  .input-error {
+    @apply border-red-300 bg-red-50/40 focus:border-red-500 focus:ring-red-500/10 dark:border-red-800 dark:bg-red-950/20;
+  }
+  .field-error { @apply mt-1.5 text-xs font-medium text-red-600 dark:text-red-400; }
+  .field-hint { @apply mt-1.5 text-xs text-ink-500 dark:text-ink-400; }
+
+  /* ── Text ────────────────────────────────────────────────────────────── */
+  .page-title { @apply font-display text-2xl font-bold tracking-tight text-ink-900 sm:text-[28px] dark:text-white; }
+  .page-subtitle { @apply mt-1 text-sm text-ink-500 dark:text-ink-400; }
+  .section-title { @apply font-display text-base font-bold text-ink-900 dark:text-white; }
+  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-500 dark:text-ink-400; }
+  .link { @apply font-semibold text-brand-700 underline-offset-2 hover:underline dark:text-brand-400; }
+
+  /* ── Badges ──────────────────────────────────────────────────────────── */
+  .badge { @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold; }
+  .badge-green { @apply bg-brand-50 text-brand-800 dark:bg-brand-950/60 dark:text-brand-300; }
+  .badge-blue { @apply bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300; }
+  .badge-amber { @apply bg-saffron-50 text-saffron-700 dark:bg-saffron-700/20 dark:text-saffron-300; }
+  .badge-red { @apply bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300; }
+  .badge-gray { @apply bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-300; }
+
+  /* ── Notices ─────────────────────────────────────────────────────────── */
+  .notice { @apply rounded-lg border px-4 py-3 text-sm; }
+  .notice-error { @apply border-red-200 bg-red-50 text-red-800 dark:border-red-900/70 dark:bg-red-950/30 dark:text-red-300; }
+  .notice-warn { @apply border-saffron-200 bg-saffron-50 text-saffron-700 dark:border-saffron-700/40 dark:bg-saffron-700/10 dark:text-saffron-200; }
+  .notice-ok { @apply border-brand-200 bg-brand-50 text-brand-800 dark:border-brand-800 dark:bg-brand-950/40 dark:text-brand-200; }
+  .notice-info { @apply border-ink-200 bg-ink-50 text-ink-700 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-200; }
+}
+
+@layer utilities {
+  .tabular { font-variant-numeric: tabular-nums; }
+  .text-balance { text-wrap: balance; }
+}
+
+/* KaTeX renders its own markup with a hard-coded black text colour, which
+   the dark: variant can't reach; without this, maths is invisible on dark. */
 .dark .katex {
-  color: theme('colors.slate.100');
+  color: theme('colors.ink.100');
 }

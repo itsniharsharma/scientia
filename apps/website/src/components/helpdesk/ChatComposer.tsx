@@ -25,7 +25,7 @@ export function ChatComposer({ onSubmit, disabled }: { onSubmit: (value: string)
   };
 
   return (
-    <div className="flex items-end gap-2 border-t border-slate-200 p-3 dark:border-slate-700">
+    <div className="flex items-end gap-2 border-t border-ink-200 p-3 dark:border-ink-700">
       <textarea
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -33,7 +33,7 @@ export function ChatComposer({ onSubmit, disabled }: { onSubmit: (value: string)
         placeholder="Ask a question..."
         rows={1}
         aria-label="Ask the Schoolhunt Helpdesk a question"
-        className="max-h-24 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-700 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-brand-500"
+        className="max-h-24 flex-1 resize-none rounded-xl border border-ink-200 bg-white px-3.5 py-2.5 text-sm text-ink-900 outline-none placeholder:text-ink-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-700 dark:border-ink-700 dark:bg-ink-900 dark:text-white dark:placeholder:text-ink-500 dark:focus:border-brand-500"
       />
       <button
         onClick={handleSubmit}

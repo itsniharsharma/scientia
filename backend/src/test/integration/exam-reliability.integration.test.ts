@@ -232,33 +232,6 @@ describe('Exam reliability', () => {
     expect(res.body.score).toBe(1);
   });
 
-  skipIfNoDb('a teacher can give extra time, and reopen a finished attempt', async () => {
-    const test = await createTest({ startedMinutesAgo: 1, durationMinutes: 60 });
-    const s = await enrolledStudent();
-    const attemptId = (await start(s.cookie, test.id)).body.id;
-    await submit(s.cookie, attemptId);
-
-    const analytics = await request(app).get(`/tests/${test.id}/analytics`).set('Cookie', teacher.cookie);
-    expect(analytics.body.students[0].attemptId).toBe(attemptId);
-
-    const ext = await request(app).post(`/tests/${test.id}/attempts/${attemptId}/extend`).set('Cookie', teacher.cookie).send({ minutes: 15 });
-    expect(ext.status).toBe(200);
-    const row = await prisma.attempt.findUniqueOrThrow({ where: { id: attemptId } });
-    expect(row.status).toBe('IN_PROGRESS');
-    expect(row.deadlineOverride!.getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
-
-    // The window has closed for everyone else, but this student can still save.
-    await prisma.test.update({ where: { id: test.id }, data: { scheduledAt: new Date(Date.now() - 61 * 60_000) } });
-    expect((await save(s.cookie, attemptId, [{ testQuestionId: test.testQuestions[0].id, selectedAnswerJson: { type: 'choice', optionIds: [OPT_A] } }])).status).toBe(200);
-    const done = await submit(s.cookie, attemptId);
-    expect(done.body.status).toBe('SUBMITTED');
-    expect(done.body.score).toBe(4);
-
-    // Another teacher's student cannot be extended by an outsider.
-    const other = await registerTestTeacher(orgId);
-    expect((await request(app).post(`/tests/${test.id}/attempts/${attemptId}/extend`).set('Cookie', other.cookie).send({ minutes: 5 })).status).toBe(403);
-  });
-
   skipIfNoDb('a started test cannot be rescheduled or have questions removed; answer-key fixes re-score everyone', async () => {
     const test = await createTest({ startedMinutesAgo: 1, durationMinutes: 60 });
     const s = await enrolledStudent();

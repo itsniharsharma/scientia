@@ -89,14 +89,14 @@ function QuestionCard({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white shadow-sm overflow-hidden dark:border-slate-800 dark:bg-slate-800/60">
+    <div className="card overflow-hidden">
       {/* Card header */}
       <div className="flex items-center gap-3 px-5 py-4">
         <div className="flex shrink-0 flex-col gap-0.5">
           <button
             onClick={onMoveUp}
             disabled={locked || index === 0}
-            className="flex h-6 w-6 items-center justify-center rounded text-slate-300 hover:text-slate-600 disabled:opacity-30 dark:text-slate-600 dark:hover:text-slate-300"
+            className="flex h-6 w-6 items-center justify-center rounded text-ink-300 hover:text-ink-600 disabled:opacity-30 dark:text-ink-600 dark:hover:text-ink-300"
             title="Move up"
           >
             ▲
@@ -104,7 +104,7 @@ function QuestionCard({
           <button
             onClick={onMoveDown}
             disabled={locked || index === totalCount - 1}
-            className="flex h-6 w-6 items-center justify-center rounded text-slate-300 hover:text-slate-600 disabled:opacity-30 dark:text-slate-600 dark:hover:text-slate-300"
+            className="flex h-6 w-6 items-center justify-center rounded text-ink-300 hover:text-ink-600 disabled:opacity-30 dark:text-ink-600 dark:hover:text-ink-300"
             title="Move down"
           >
             ▼
@@ -114,16 +114,16 @@ function QuestionCard({
           {index + 1}
         </span>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-slate-800 truncate dark:text-slate-100">
+          <p className="text-sm font-medium text-ink-800 truncate dark:text-ink-100">
             {question.questionText
               ? question.questionText
               : question.questionImageUrl
-                ? <em className="text-slate-400 dark:text-slate-500">Image-only question</em>
+                ? <em className="text-ink-400 dark:text-ink-500">Image-only question</em>
                 : question.latexContent
-                  ? <em className="text-slate-400 dark:text-slate-500">LaTeX-only question</em>
-                  : <em className="text-slate-400 dark:text-slate-500">Empty question</em>}
+                  ? <em className="text-ink-400 dark:text-ink-500">LaTeX-only question</em>
+                  : <em className="text-ink-400 dark:text-ink-500">Empty question</em>}
           </p>
-          <p className="text-xs text-slate-400 mt-0.5 dark:text-slate-500">
+          <p className="text-xs text-ink-400 mt-0.5 dark:text-ink-500">
             {question.questionType.replace('_', ' ')}
             {question.questionImageUrl && ' · has image'}
             {question.latexContent && ' · has LaTeX'}
@@ -132,7 +132,7 @@ function QuestionCard({
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={() => setExpanded((e) => !e)}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-semibold text-ink-600 hover:bg-ink-50 transition-colors dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-700"
           >
             {expanded ? 'Collapse' : 'Edit'}
           </button>
@@ -148,11 +148,11 @@ function QuestionCard({
 
       {/* Expanded editor */}
       {expanded && (
-        <div className="border-t border-slate-100 px-5 py-5 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60">
+        <div className="border-t border-ink-100 px-5 py-5 bg-ink-50 dark:border-ink-700 dark:bg-ink-900/60">
           <div className="flex flex-col gap-4">
             {(question.questionImageUrl || question.latexContent) && (
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide dark:text-slate-400">
+                <label className="block text-xs font-semibold text-ink-500 mb-1.5 uppercase tracking-wide dark:text-ink-400">
                   Question Preview
                 </label>
                 <QuestionContent
@@ -163,22 +163,22 @@ function QuestionCard({
               </div>
             )}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide dark:text-slate-400">
+              <label className="block text-xs font-semibold text-ink-500 mb-1.5 uppercase tracking-wide dark:text-ink-400">
                 Question Text
               </label>
               <textarea
                 value={editText}
                 onChange={(e) => setEditText(e.target.value)}
                 rows={3}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 resize-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:ring-brand-500 dark:focus:ring-offset-slate-900"
+                className="w-full rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm text-ink-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 resize-none dark:border-ink-700 dark:bg-ink-800 dark:text-white dark:focus:ring-brand-500 dark:focus:ring-offset-ink-900"
               />
             </div>
 
             {editOptions.length > 0 && (
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide dark:text-slate-400">
+                <label className="block text-xs font-semibold text-ink-500 mb-1.5 uppercase tracking-wide dark:text-ink-400">
                   Options{' '}
-                  <span className="normal-case font-normal text-slate-400 dark:text-slate-500">
+                  <span className="normal-case font-normal text-ink-400 dark:text-ink-500">
                     (click checkbox to mark correct)
                   </span>
                 </label>
@@ -190,8 +190,8 @@ function QuestionCard({
                         className={[
                           'flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-colors',
                           opt.isCorrect
-                            ? 'border-green-600 bg-green-600 dark:border-green-500 dark:bg-green-500'
-                            : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800',
+                            ? 'border-brand-600 bg-brand-600 dark:border-brand-500 dark:bg-brand-500'
+                            : 'border-ink-300 bg-white dark:border-ink-600 dark:bg-ink-800',
                         ].join(' ')}
                         title="Toggle correct"
                       >
@@ -204,7 +204,7 @@ function QuestionCard({
                       <input
                         value={opt.optionText ?? ''}
                         onChange={(e) => setOptionText(opt.id, e.target.value)}
-                        className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:ring-brand-500 dark:focus:ring-offset-slate-900"
+                        className="flex-1 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 dark:border-ink-700 dark:bg-ink-800 dark:text-white dark:focus:ring-brand-500 dark:focus:ring-offset-ink-900"
                       />
                     </div>
                   ))}
@@ -214,7 +214,7 @@ function QuestionCard({
 
             {isInteger && (
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide dark:text-slate-400">
+                <label className="block text-xs font-semibold text-ink-500 mb-1.5 uppercase tracking-wide dark:text-ink-400">
                   Correct answer (whole number)
                 </label>
                 <input
@@ -222,7 +222,7 @@ function QuestionCard({
                   inputMode="numeric"
                   value={editInteger}
                   onChange={(e) => setEditInteger(e.target.value)}
-                  className="w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="w-40 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400 dark:border-ink-700 dark:bg-ink-800 dark:text-white"
                 />
                 {editInteger.trim() !== '' && !integerValid && (
                   <p className="mt-1 text-xs text-red-600 dark:text-red-400">Enter a whole number, e.g. 42 or -3.</p>
@@ -231,7 +231,7 @@ function QuestionCard({
             )}
 
             {locked && (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-ink-500 dark:text-ink-400">
                 Students have started this test. You can fix wording and the correct answer; all scores are
                 recalculated automatically when the answer changes.
               </p>
@@ -244,14 +244,14 @@ function QuestionCard({
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setExpanded(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
+                className="rounded-lg border border-ink-200 px-4 py-2 text-sm font-semibold text-ink-600 hover:bg-ink-100 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-700"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSave}
                 disabled={saving || (isInteger && editInteger.trim() !== '' && !integerValid)}
-                className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50 dark:bg-brand-600 dark:hover:bg-brand-700"
+                className="btn btn-primary"
               >
                 {saving ? 'Saving...' : 'Save Changes'}
               </button>
@@ -277,14 +277,14 @@ function CreateQuestionModal({
   onCreated: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 dark:bg-black/60">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl bg-white shadow-2xl dark:bg-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 p-4 dark:bg-black/60">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-2xl dark:bg-ink-800">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 shrink-0 dark:border-slate-700">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">New Question</h3>
+        <div className="flex items-center justify-between border-b border-ink-100 px-6 py-4 shrink-0 dark:border-ink-700">
+          <h3 className="text-base font-bold text-ink-900 dark:text-white">New Question</h3>
           <button
             onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center text-slate-400 hover:text-slate-700 text-xl leading-none dark:text-slate-500 dark:hover:text-slate-200"
+            className="flex h-7 w-7 items-center justify-center text-ink-400 hover:text-ink-700 text-xl leading-none dark:text-ink-500 dark:hover:text-ink-200"
           >
             ×
           </button>
@@ -335,43 +335,43 @@ function ReplacementModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 dark:bg-black/60">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl flex flex-col max-h-[80vh] dark:bg-slate-800">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 dark:border-slate-700">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">Add Replacement Question</h3>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 p-4 dark:bg-black/60">
+      <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl flex flex-col max-h-[80vh] dark:bg-ink-800">
+        <div className="flex items-center justify-between border-b border-ink-100 px-6 py-4 dark:border-ink-700">
+          <h3 className="text-base font-bold text-ink-900 dark:text-white">Add Replacement Question</h3>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 text-lg leading-none dark:text-slate-500 dark:hover:text-slate-200"
+            className="text-ink-400 hover:text-ink-700 text-lg leading-none dark:text-ink-500 dark:hover:text-ink-200"
           >
             ×
           </button>
         </div>
 
-        <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-700">
+        <div className="px-6 py-3 border-b border-ink-100 dark:border-ink-700">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search questions..."
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-700 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:focus:ring-brand-500"
+            className="w-full rounded-xl border border-ink-200 px-3 py-2 text-sm outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-700 dark:border-ink-700 dark:bg-ink-900 dark:text-white dark:placeholder:text-ink-500 dark:focus:ring-brand-500"
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-50 dark:divide-slate-700">
+        <div className="flex-1 overflow-y-auto divide-y divide-ink-50 dark:divide-ink-700">
           {isLoading && (
-            <p className="px-6 py-8 text-sm text-slate-400 text-center dark:text-slate-500">Loading questions...</p>
+            <p className="px-6 py-8 text-sm text-ink-400 text-center dark:text-ink-500">Loading questions...</p>
           )}
           {!isLoading && filtered.length === 0 && (
-            <p className="px-6 py-8 text-sm text-slate-400 text-center dark:text-slate-500">
+            <p className="px-6 py-8 text-sm text-ink-400 text-center dark:text-ink-500">
               No available questions found.
             </p>
           )}
           {filtered.map((q: ReplacementPoolQuestion) => (
             <div key={q.id} className="flex items-start gap-4 px-6 py-4">
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-slate-800 leading-relaxed dark:text-slate-100">
-                  {q.questionText ?? <em className="text-slate-400 dark:text-slate-500">Image-only question</em>}
+                <p className="text-sm text-ink-800 leading-relaxed dark:text-ink-100">
+                  {q.questionText ?? <em className="text-ink-400 dark:text-ink-500">Image-only question</em>}
                 </p>
-                <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+                <p className="text-xs text-ink-400 mt-1 dark:text-ink-500">
                   {q.type.replace('_', ' ')} &middot; used {q.appearanceCount}×
                 </p>
               </div>
@@ -456,7 +456,7 @@ export function TestReviewPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-20 text-slate-400 text-sm dark:text-slate-500">
+      <div className="flex items-center justify-center py-20 text-ink-400 text-sm dark:text-ink-500">
         Loading test...
       </div>
     );
@@ -464,7 +464,7 @@ export function TestReviewPage() {
 
   if (error || !test) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+      <div className="notice notice-error">
         Test not found or failed to load.
       </div>
     );
@@ -479,14 +479,14 @@ export function TestReviewPage() {
         <div>
           <Link
             to={ROUTES.TEACHER_TEST(testId!)}
-            className="text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+            className="text-sm text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100"
           >
             ← {test.name}
           </Link>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="page-title mt-2">
             Review Questions
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-ink-500 dark:text-ink-400">
             {sortedQuestions.length} questions &middot; edits only affect this test, not the question bank.
           </p>
         </div>
@@ -507,13 +507,13 @@ export function TestReviewPage() {
       </div>
 
       {test.locked && (
-        <div className="mb-4 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-900 dark:bg-yellow-950/30 dark:text-yellow-300">
+        <div className="mb-4 rounded-xl border border-saffron-200 bg-saffron-50 px-4 py-3 text-sm text-saffron-800 dark:border-saffron-900 dark:bg-saffron-950/30 dark:text-saffron-300">
           Students have started this test, so questions can't be added, removed or reordered (their answers
           would be lost). You can still correct wording and answer keys.
         </div>
       )}
       {actionError && (
-        <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+        <div role="alert" className="notice notice-error mb-4">
           {actionError}
         </div>
       )}

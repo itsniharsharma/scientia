@@ -6,10 +6,10 @@ import type { PaletteStatus, PaletteSummary } from '../../lib/questionPalette';
 function cellClass({ answered, marked }: PaletteStatus, active: boolean): string {
   const base =
     'relative aspect-square w-full rounded-lg border text-xs font-semibold flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500';
-  const ring = active ? ' ring-2 ring-brand-700 ring-offset-2 dark:ring-brand-400 dark:ring-offset-slate-900' : '';
-  if (marked) return `${base}${ring} bg-yellow-400 border-yellow-400 text-slate-900`;
-  if (answered) return `${base}${ring} bg-green-500 border-green-500 text-white`;
-  return `${base}${ring} bg-white border-slate-300 text-slate-600 hover:border-brand-400 dark:bg-slate-800 dark:border-slate-600 dark:text-slate-300`;
+  const ring = active ? ' ring-2 ring-brand-700 ring-offset-2 dark:ring-brand-400 dark:ring-offset-ink-900' : '';
+  if (marked) return `${base}${ring} bg-saffron-400 border-saffron-400 text-ink-900`;
+  if (answered) return `${base}${ring} bg-brand-500 border-brand-500 text-white`;
+  return `${base}${ring} bg-white border-ink-300 text-ink-600 hover:border-brand-400 dark:bg-ink-800 dark:border-ink-600 dark:text-ink-300`;
 }
 
 function describe({ answered, marked }: PaletteStatus): string {
@@ -42,7 +42,7 @@ const PaletteCell = memo(
         {status.marked && status.answered && (
           <span
             aria-hidden
-            className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-green-500 dark:border-slate-900"
+            className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-500 dark:border-ink-900"
           />
         )}
       </button>
@@ -71,12 +71,12 @@ export function QuestionPalette({
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-3 gap-2 text-center">
-        <Count label="Answered" value={summary.answered} swatch="bg-green-500 border-green-500" />
-        <Count label="For review" value={summary.marked} swatch="bg-yellow-400 border-yellow-400" />
+        <Count label="Answered" value={summary.answered} swatch="bg-brand-500 border-brand-500" />
+        <Count label="For review" value={summary.marked} swatch="bg-saffron-400 border-saffron-400" />
         <Count
           label="Not answered"
           value={summary.notAnswered}
-          swatch="bg-white border-slate-300 dark:bg-slate-800 dark:border-slate-600"
+          swatch="bg-white border-ink-300 dark:bg-ink-800 dark:border-ink-600"
         />
       </dl>
 
@@ -86,9 +86,9 @@ export function QuestionPalette({
         ))}
       </div>
 
-      <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-        <span className="relative inline-block h-3.5 w-3.5 rounded border border-yellow-400 bg-yellow-400">
-          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-green-500" />
+      <p className="flex items-center gap-1.5 text-[11px] text-ink-500 dark:text-ink-400">
+        <span className="relative inline-block h-3.5 w-3.5 rounded border border-saffron-400 bg-saffron-400">
+          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-brand-500" />
         </span>
         Marked for review with an answer saved; it is still scored.
       </p>
@@ -98,9 +98,9 @@ export function QuestionPalette({
 
 function Count({ label, value, swatch }: { label: string; value: number; swatch: string }) {
   return (
-    <div className="rounded-xl border border-slate-100 bg-slate-50 px-1 py-2 dark:border-slate-800 dark:bg-slate-800/60">
-      <dd className="text-base font-bold text-slate-800 tabular-nums dark:text-slate-100">{value}</dd>
-      <dt className="mt-0.5 flex items-center justify-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+    <div className="rounded-xl border border-ink-100 bg-ink-50 px-1 py-2 dark:border-ink-800 dark:bg-ink-800/60">
+      <dd className="text-base font-bold text-ink-800 tabular-nums dark:text-ink-100">{value}</dd>
+      <dt className="mt-0.5 flex items-center justify-center gap-1 text-[10px] text-ink-500 dark:text-ink-400">
         <span className={`inline-block h-2.5 w-2.5 rounded-sm border ${swatch}`} />
         {label}
       </dt>
@@ -135,9 +135,9 @@ export function QuestionPaletteDrawer({
   return (
     <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-labelledby="palette-title">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
-      <div className="absolute inset-y-0 right-0 flex w-[86%] max-w-sm flex-col bg-white shadow-2xl dark:bg-slate-900">
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
-          <h2 id="palette-title" className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+      <div className="absolute inset-y-0 right-0 flex w-[86%] max-w-sm flex-col bg-white shadow-2xl dark:bg-ink-900">
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-ink-200 px-4 dark:border-ink-800">
+          <h2 id="palette-title" className="text-sm font-semibold text-ink-800 dark:text-ink-100">
             All questions
           </h2>
           <button
@@ -145,7 +145,7 @@ export function QuestionPaletteDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close question list"
-            className="-mr-2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="-mr-2 rounded-lg p-2 text-ink-500 hover:bg-ink-100 dark:text-ink-400 dark:hover:bg-ink-800"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
@@ -163,14 +163,14 @@ export function QuestionPaletteDrawer({
           />
         </div>
 
-        <div className="shrink-0 border-t border-slate-200 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-slate-800">
+        <div className="shrink-0 border-t border-ink-200 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-ink-800">
           <button
             type="button"
             onClick={() => {
               onClose();
               onSubmit();
             }}
-            className="w-full rounded-xl bg-green-600 py-3 text-sm font-semibold text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600"
+            className="w-full rounded-xl bg-brand-600 py-3 text-sm font-semibold text-white hover:bg-brand-700 dark:bg-brand-700 dark:hover:bg-brand-600"
           >
             Submit Exam
           </button>

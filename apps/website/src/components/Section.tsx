@@ -10,7 +10,7 @@ export function Section({ children, muted, className = '', ...props }: SectionPr
     <section
       className={[
         'py-16 md:py-24 lg:py-32',
-        muted ? 'bg-slate-50 dark:bg-slate-800/40' : 'bg-white dark:bg-slate-900',
+        muted ? 'bg-ink-50 dark:bg-ink-800/40' : 'bg-white dark:bg-ink-900',
         className,
       ].join(' ')}
       {...props}

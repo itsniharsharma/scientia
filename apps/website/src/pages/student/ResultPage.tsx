@@ -1,7 +1,10 @@
+import type React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { getAttempt } from '../../lib/attempts.api';
 import { ROUTES } from '../../routes';
+import { Icon } from '../../components/ui/Icon';
+import { EmptyState, LoadingState } from '../../components/ui/EmptyState';
 
 export function ResultPage() {
   const { attemptId } = useParams<{ attemptId: string }>();
@@ -16,43 +19,36 @@ export function ResultPage() {
       q.state.data?.status === 'IN_PROGRESS' && Date.parse(q.state.data.deadline) <= Date.now() ? 5_000 : false,
   });
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20 text-slate-400 text-sm dark:text-slate-500">
-        Loading result...
-      </div>
-    );
-  }
+  if (isLoading) return <LoadingState label="Loading result" />;
 
   if (error || !attempt) {
-    return (
-      <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
-        Could not load result. Please try again.
-      </div>
-    );
+    return <div className="notice notice-error">Couldn’t load this result. Please try again.</div>;
   }
 
   if (attempt.status === 'IN_PROGRESS' && Date.parse(attempt.deadline) <= Date.now()) {
     return (
-      <div className="mx-auto max-w-lg text-center py-20">
-        <p className="text-slate-600 font-medium dark:text-slate-300">Time is up. Finalising your result…</p>
-        <p className="mt-2 text-sm text-slate-400 dark:text-slate-500">
-          Your saved answers are being marked. This page updates by itself.
-        </p>
+      <div className="mx-auto max-w-xl">
+        <EmptyState
+          icon="clock"
+          title="Time’s up. Finalising your result…"
+          body="Your saved answers are being marked. This page updates by itself."
+        />
       </div>
     );
   }
 
   if (attempt.status === 'IN_PROGRESS') {
     return (
-      <div className="mx-auto max-w-lg text-center py-20">
-        <p className="text-slate-600 font-medium dark:text-slate-300">This attempt has not been submitted yet.</p>
-        <Link
-          to={ROUTES.STUDENT_EXAM(attemptId!)}
-          className="mt-4 inline-block rounded-xl bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-700"
-        >
-          Continue Exam
-        </Link>
+      <div className="mx-auto max-w-xl">
+        <EmptyState
+          icon="play"
+          title="This attempt isn’t submitted yet"
+          action={
+            <Link to={ROUTES.STUDENT_EXAM(attemptId!)} className="btn btn-primary">
+              Continue exam
+            </Link>
+          }
+        />
       </div>
     );
   }
@@ -68,173 +64,125 @@ export function ResultPage() {
   const reviewAt = attempt.reviewAvailableAt ? Date.parse(attempt.reviewAvailableAt) : 0;
   const reviewOpen = Date.now() >= reviewAt;
   const percentage = maxScore > 0 ? Math.max(0, Math.round((score / maxScore) * 100)) : 0;
+  const accuracy = correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 100) : null;
+  const submittedAt = new Date(attempt.submittedAt!);
+  const minutesTaken = Math.max(1, Math.round((submittedAt.getTime() - Date.parse(attempt.startedAt)) / 60_000));
+  const pct = (n: number) => (total > 0 ? `${(n / total) * 100}%` : '0%');
 
-  const scoreColor =
-    percentage >= 70 ? 'text-green-600' : percentage >= 40 ? 'text-yellow-600' : 'text-red-600';
-
-  const grade =
-    percentage >= 90
-      ? 'Excellent'
-      : percentage >= 70
-        ? 'Good'
-        : percentage >= 50
-          ? 'Average'
-          : percentage >= 35
-            ? 'Below Average'
-            : 'Needs Improvement';
+  const tone =
+    percentage >= 70
+      ? { text: 'text-brand-700 dark:text-brand-400', stroke: 'stroke-brand-600 dark:stroke-brand-400' }
+      : percentage >= 40
+        ? { text: 'text-saffron-700 dark:text-saffron-400', stroke: 'stroke-saffron-500' }
+        : { text: 'text-red-600 dark:text-red-400', stroke: 'stroke-red-500' };
 
   return (
-    <div className="mx-auto max-w-2xl">
-      {/* Result card */}
-      <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm text-center mb-6 dark:border-slate-800 dark:bg-slate-800/60">
-        <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-950/40 dark:text-green-400">
-          {attempt.status === 'EXPIRED' ? 'Submitted automatically when time ran out' : 'Submitted Successfully'}
-        </div>
-        <h1 className="mt-3 text-2xl font-bold text-slate-900 dark:text-white">{attempt.test.name}</h1>
-        <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
-          {new Date(attempt.submittedAt!).toLocaleString('en-IN', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-          })}
-        </p>
+    <div className="mx-auto max-w-3xl">
+      <Link to={ROUTES.STUDENT_RECENT_TESTS} className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-white">
+        <Icon name="arrowLeft" size={16} /> Results
+      </Link>
 
-        {/* Score circle */}
-        <div className="my-8">
-          <p className={`text-6xl font-black ${scoreColor}`}>{score}</p>
-          <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">out of {maxScore}</p>
-          <p className={`mt-2 text-lg font-semibold ${scoreColor}`}>{grade}</p>
-          <div className="mt-3 mx-auto w-48 h-2 rounded-full bg-slate-100 dark:bg-slate-700">
-            <div
-              className={[
-                'h-2 rounded-full transition-all',
-                percentage >= 70
-                  ? 'bg-green-500'
-                  : percentage >= 40
-                    ? 'bg-yellow-400'
-                    : 'bg-red-500',
-              ].join(' ')}
-              style={{ width: `${percentage}%` }}
-            />
+      <div className="card overflow-hidden">
+        <div className="flex flex-col gap-6 px-6 py-7 sm:flex-row sm:items-center sm:gap-8 sm:px-8">
+          <ScoreRing percentage={percentage} strokeClass={tone.stroke}>
+            <span className={`tabular font-display text-4xl font-extrabold tracking-tight ${tone.text}`}>{score}</span>
+            <span className="tabular text-xs text-ink-500 dark:text-ink-400">of {maxScore}</span>
+          </ScoreRing>
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-sm font-medium text-brand-700 dark:text-brand-400">
+              <Icon name="checkCircle" size={16} />
+              {attempt.status === 'EXPIRED' ? 'Submitted automatically when time ran out' : 'Submitted'}
+            </p>
+            <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink-950 sm:text-[28px] dark:text-white">
+              {attempt.test.name}
+            </h1>
+            <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400">
+              {submittedAt.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+              {' · '}
+              {percentage}% of marks
+            </p>
           </div>
-          <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-500">{percentage}%</p>
         </div>
 
-        {/* Breakdown */}
-        <div className="grid grid-cols-3 gap-4 border-t border-slate-50 pt-6 dark:border-slate-700">
-          <BreakdownCard
-            label="Correct"
-            value={correct}
-            points={`+${correctPoints}`}
-            color="text-green-600 dark:text-green-400"
-            bg="bg-green-50 dark:bg-green-950/30"
-          />
-          <BreakdownCard
-            label="Wrong"
-            value={wrong}
-            points={otherPoints > 0 ? `+${otherPoints}` : `${otherPoints}`}
-            color="text-red-600 dark:text-red-400"
-            bg="bg-red-50 dark:bg-red-950/30"
-          />
-          <BreakdownCard
-            label="Unattempted"
-            value={unattempted}
-            points="0"
-            color="text-slate-500 dark:text-slate-400"
-            bg="bg-slate-50 dark:bg-slate-900/60"
-          />
-        </div>
-      </div>
-
-      {/* Details */}
-      <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm mb-6 dark:border-slate-800 dark:bg-slate-800/60">
-        <h2 className="text-sm font-semibold text-slate-700 mb-4 dark:text-slate-200">Test Details</h2>
-        <dl className="space-y-2.5 text-sm">
-          <DetailRow label="Total Questions" value={String(total)} />
-          <DetailRow label="Duration" value={`${attempt.test.durationMinutes} min`} />
-          <DetailRow
-            label="Time Started"
-            value={new Date(attempt.startedAt).toLocaleTimeString('en-IN', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          />
-          <DetailRow
-            label="Submitted At"
-            value={new Date(attempt.submittedAt!).toLocaleTimeString('en-IN', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          />
+        <dl className="grid grid-cols-2 border-t border-ink-100 sm:grid-cols-4 dark:border-ink-800">
+          <Stat label="Correct" value={correct} sub={`+${correctPoints} marks`} dot="bg-brand-500" />
+          <Stat label="Wrong" value={wrong} sub={`${otherPoints > 0 ? '+' : otherPoints < 0 ? '−' : ''}${Math.abs(otherPoints)} marks`} dot="bg-red-400" />
+          <Stat label="Not answered" value={unattempted} sub="0 marks" dot="bg-ink-300 dark:bg-ink-600" />
+          <Stat label="Accuracy" value={accuracy === null ? '—' : `${accuracy}%`} sub={`${minutesTaken} of ${attempt.test.durationMinutes} min used`} />
         </dl>
+
+        <div className="border-t border-ink-100 px-6 py-5 sm:px-8 dark:border-ink-800">
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800" aria-hidden="true">
+            <div className="bg-brand-500" style={{ width: pct(correct) }} />
+            <div className="bg-red-400" style={{ width: pct(wrong) }} />
+          </div>
+          <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">
+            {correct} correct, {wrong} wrong and {unattempted} not answered, out of {total} questions
+          </p>
+        </div>
       </div>
 
-      {/* Answers */}
-      <div className="mb-6">
+      <div className="mt-4 card flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <div>
+          <p className="font-display text-[15px] font-bold text-ink-900 dark:text-white">Answers and solutions</p>
+          <p className="mt-0.5 text-sm text-ink-500 dark:text-ink-400">
+            {reviewOpen
+              ? 'Go through every question with the correct answer and explanation.'
+              : `Answers open at ${new Date(reviewAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}, after everyone has finished.`}
+          </p>
+        </div>
         {reviewOpen ? (
-          <Link
-            to={ROUTES.STUDENT_REVIEW(attemptId!)}
-            className="block w-full rounded-xl border border-brand-200 bg-brand-50 py-2.5 text-center text-sm font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-800 dark:bg-brand-950/30 dark:text-brand-300"
-          >
-            See answers and solutions
+          <Link to={ROUTES.STUDENT_REVIEW(attemptId!)} className="btn btn-primary shrink-0">
+            See answers and solutions <Icon name="arrowRight" size={16} />
           </Link>
         ) : (
-          <p className="rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
-            Answers open at{' '}
-            {new Date(reviewAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}, after
-            everyone has finished.
-          </p>
+          <span className="badge badge-gray shrink-0">
+            <Icon name="clock" size={14} /> Locked
+          </span>
         )}
       </div>
 
-      {/* Actions */}
-      <div className="flex gap-3">
-        <Link
-          to={ROUTES.STUDENT_DASHBOARD}
-          className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors text-center dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-        >
-          Dashboard
-        </Link>
-        <Link
-          to={ROUTES.STUDENT_TESTS}
-          className="flex-1 rounded-xl bg-brand-700 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 transition-colors text-center dark:bg-brand-600 dark:hover:bg-brand-700"
-        >
-          All Tests
-        </Link>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link to={ROUTES.STUDENT_DASHBOARD} className="btn btn-secondary">Back to home</Link>
+        <Link to={ROUTES.STUDENT_TESTS} className="btn btn-ghost">All tests</Link>
       </div>
     </div>
   );
 }
 
-function BreakdownCard({
-  label,
-  value,
-  points,
-  color,
-  bg,
-}: {
-  label: string;
-  value: number;
-  points: string;
-  color: string;
-  bg: string;
-}) {
+function ScoreRing({ percentage, strokeClass, children }: { percentage: number; strokeClass: string; children: React.ReactNode }) {
+  const r = 52;
+  const c = 2 * Math.PI * r;
   return (
-    <div className={`rounded-xl ${bg} p-4`}>
-      <p className={`text-2xl font-bold ${color}`}>{value}</p>
-      <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">{label}</p>
-      <p className={`text-sm font-semibold ${color} mt-1`}>{points} pts</p>
+    <div className="relative h-32 w-32 shrink-0">
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden="true">
+        <circle cx="60" cy="60" r={r} fill="none" strokeWidth="9" className="stroke-ink-100 dark:stroke-ink-800" />
+        <circle
+          cx="60"
+          cy="60"
+          r={r}
+          fill="none"
+          strokeWidth="9"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - Math.min(100, percentage) / 100)}
+          className={strokeClass}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
     </div>
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, sub, dot }: { label: string; value: number | string; sub: string; dot?: string }) {
   return (
-    <div className="flex justify-between">
-      <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-      <dd className="font-medium text-slate-800 dark:text-slate-100">{value}</dd>
+    <div className="border-ink-100 px-6 py-4 odd:border-r sm:border-r sm:px-8 sm:last:border-r-0 dark:border-ink-800 [&:nth-child(-n+2)]:border-b sm:[&:nth-child(-n+2)]:border-b-0">
+      <dt className="flex items-center gap-1.5 text-xs font-medium text-ink-500 dark:text-ink-400">
+        {dot && <span className={`h-2 w-2 rounded-full ${dot}`} />}
+        {label}
+      </dt>
+      <dd className="tabular mt-1 font-display text-2xl font-bold text-ink-900 dark:text-white">{value}</dd>
+      <dd className="tabular text-xs text-ink-500 dark:text-ink-400">{sub}</dd>
     </div>
   );
 }
