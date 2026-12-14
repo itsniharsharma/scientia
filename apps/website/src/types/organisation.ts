@@ -17,6 +17,8 @@ export interface StudentOrganisationDto {
   studentId: string;
   username: string;
   fullName: string;
+  phone: string;
+  email: string | null;
   organisationId: string;
   organisationName: string;
   /** null when the student joined the institute themselves. */

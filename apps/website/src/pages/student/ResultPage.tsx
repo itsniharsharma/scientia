@@ -83,7 +83,7 @@ export function ResultPage() {
       </Link>
 
       <div className="card overflow-hidden">
-        <div className="flex flex-col gap-6 px-6 py-7 sm:flex-row sm:items-center sm:gap-8 sm:px-8">
+        <div className="flex flex-col gap-6 px-5 py-6 sm:flex-row sm:items-center sm:gap-8 sm:px-8">
           <ScoreRing percentage={percentage} strokeClass={tone.stroke}>
             <span className={`tabular font-display text-4xl font-extrabold tracking-tight ${tone.text}`}>{score}</span>
             <span className="tabular text-xs text-ink-500 dark:text-ink-400">of {maxScore}</span>
@@ -111,7 +111,7 @@ export function ResultPage() {
           <Stat label="Accuracy" value={accuracy === null ? '—' : `${accuracy}%`} sub={`${minutesTaken} of ${attempt.test.durationMinutes} min used`} />
         </dl>
 
-        <div className="border-t border-ink-100 px-6 py-5 sm:px-8 dark:border-ink-800">
+        <div className="border-t border-ink-100 px-5 py-5 sm:px-8 dark:border-ink-800">
           <div className="flex h-2.5 overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800" aria-hidden="true">
             <div className="bg-brand-500" style={{ width: pct(correct) }} />
             <div className="bg-red-400" style={{ width: pct(wrong) }} />
@@ -122,7 +122,7 @@ export function ResultPage() {
         </div>
       </div>
 
-      <div className="mt-4 card flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+      <div className="mt-4 card flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div>
           <p className="font-display text-[15px] font-bold text-ink-900 dark:text-white">Answers and solutions</p>
           <p className="mt-0.5 text-sm text-ink-500 dark:text-ink-400">
@@ -176,7 +176,7 @@ function ScoreRing({ percentage, strokeClass, children }: { percentage: number; 
 
 function Stat({ label, value, sub, dot }: { label: string; value: number | string; sub: string; dot?: string }) {
   return (
-    <div className="border-ink-100 px-6 py-4 odd:border-r sm:border-r sm:px-8 sm:last:border-r-0 dark:border-ink-800 [&:nth-child(-n+2)]:border-b sm:[&:nth-child(-n+2)]:border-b-0">
+    <div className="border-ink-100 px-5 py-4 odd:border-r sm:border-r sm:px-8 sm:last:border-r-0 dark:border-ink-800 [&:nth-child(-n+2)]:border-b sm:[&:nth-child(-n+2)]:border-b-0">
       <dt className="flex items-center gap-1.5 text-xs font-medium text-ink-500 dark:text-ink-400">
         {dot && <span className={`h-2 w-2 rounded-full ${dot}`} />}
         {label}

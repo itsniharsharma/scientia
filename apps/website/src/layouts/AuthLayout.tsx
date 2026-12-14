@@ -13,7 +13,7 @@ const POINTS = [
 
 export function AuthLayout() {
   return (
-    <div className="flex min-h-full bg-white dark:bg-ink-950">
+    <div className="flex min-h-[100dvh] bg-white dark:bg-ink-950">
       {/* Brand panel */}
       <aside className="relative hidden w-[44%] max-w-[620px] flex-col justify-between overflow-hidden bg-ink-950 p-12 text-white lg:flex xl:p-16">
         <div aria-hidden="true" className="absolute -right-40 top-1/3 h-[520px] w-[520px] rounded-full bg-brand-600/20 blur-[120px]" />
@@ -41,14 +41,14 @@ export function AuthLayout() {
       </aside>
 
       {/* Form */}
-      <div className="flex min-h-full flex-1 flex-col">
+      <div className="flex min-h-[100dvh] flex-1 flex-col">
         <div className="flex h-16 items-center justify-between px-5 sm:px-8">
           <Link to={ROUTES.HOME} className="lg:invisible" aria-label="Schoolhunt home">
             <Logo />
           </Link>
           <ThemeToggleButton />
         </div>
-        <main className="flex flex-1 items-start justify-center px-5 pb-16 pt-6 sm:items-center sm:px-8 sm:pt-0">
+        <main className="flex flex-1 items-center justify-center px-5 pb-16 sm:px-8">
           <div className="w-full max-w-[440px]">
             <Outlet />
           </div>

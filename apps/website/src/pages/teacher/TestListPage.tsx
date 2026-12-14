@@ -22,7 +22,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'DRAFT', label: 'Drafts' },
 ];
 
-function TestRow({ test, onDelete }: { test: TestDto; onDelete: (id: string) => void }) {
+export function TestRow({ test, onDelete, hideBatch = false }: { test: TestDto; onDelete: (id: string) => void; hideBatch?: boolean }) {
   const navigate = useNavigate();
   const d = new Date(test.scheduledAt);
   const status = STATUS[test.status];
@@ -43,9 +43,19 @@ function TestRow({ test, onDelete }: { test: TestDto; onDelete: (id: string) => 
         >
           {test.name}
         </Link>
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-500 dark:text-ink-400">
+        {/* Phones: status and time, then batch and size. */}
+        <div className="mt-1.5 flex items-center gap-2 text-[13px] text-ink-500 sm:hidden dark:text-ink-400">
           <span className={status.cls}>{status.label}</span>
-          {test.batchName && <span className="truncate">{test.batchName}</span>}
+          <span className="tabular truncate">
+            {d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+          </span>
+        </div>
+        <p className="mt-1 truncate text-[13px] text-ink-500 sm:hidden dark:text-ink-400">
+          {[!hideBatch && test.batchName, `${test.questionCount} Qs · ${test.durationMinutes} min`].filter(Boolean).join(' · ')}
+        </p>
+        <p className="mt-1 hidden flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-500 sm:flex dark:text-ink-400">
+          <span className={status.cls}>{status.label}</span>
+          {!hideBatch && test.batchName && <span className="truncate">{test.batchName}</span>}
           <span aria-hidden="true">·</span>
           <span className="tabular">
             {d.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
@@ -148,7 +158,7 @@ export function TestListPage() {
                 aria-selected={filter === f.key}
                 onClick={() => setFilter(f.key)}
                 className={[
-                  '-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors',
+                  '-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-sm font-semibold transition-colors sm:gap-2 sm:px-3',
                   filter === f.key
                     ? 'border-brand-700 text-ink-900 dark:border-brand-400 dark:text-white'
                     : 'border-transparent text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-200',

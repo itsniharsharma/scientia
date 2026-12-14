@@ -56,7 +56,7 @@ export default function TeacherProfilePage() {
     <div className="max-w-lg">
       <h1 className="page-title mb-6">Profile</h1>
 
-      <div className="card p-6">
+      <div className="card p-5 sm:p-6">
         <div className="flex items-center gap-4 pb-5 border-b border-ink-100 dark:border-ink-700">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-xl font-bold text-white dark:bg-brand-600">
             {initial}
@@ -86,7 +86,7 @@ export default function TeacherProfilePage() {
       <div className="card mt-6 p-6">
         <h2 className="section-title mb-1">Schools</h2>
         <p className="mb-3 text-xs text-ink-400 dark:text-ink-500">
-          Schools you belong to. Manage students from the Students page.
+          Schools you belong to. Manage students from School management.
         </p>
         {organisations.length === 0 ? (
           <p className="py-4 text-center text-sm text-ink-400 dark:text-ink-500">

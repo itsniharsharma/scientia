@@ -52,22 +52,6 @@ export async function listMyOrganisations(
   }
 }
 
-export async function joinOrganisation(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const membership = await OrganisationsService.joinOrganisation(
-      req.user!.userId,
-      req.params.organisationId,
-    );
-    res.status(201).json(membership);
-  } catch (err) {
-    next(err);
-  }
-}
-
 export async function assignStudent(
   req: Request,
   res: Response,
@@ -96,6 +80,23 @@ export async function listOrganisationStudents(
       req.user!.userId,
     );
     res.json(students);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function removeStudent(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    await OrganisationsService.removeStudentFromOrganisation(
+      req.params.organisationId,
+      req.user!.userId,
+      req.params.studentId,
+    );
+    res.status(204).end();
   } catch (err) {
     next(err);
   }

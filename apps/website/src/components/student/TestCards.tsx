@@ -31,7 +31,7 @@ function DateTile({ iso, live }: { iso: string; live?: boolean }) {
   return (
     <div
       className={[
-        'flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-lg border',
+        'flex h-12 w-12 shrink-0 flex-col sm:h-14 sm:w-14 items-center justify-center rounded-lg border',
         live
           ? 'border-brand-200 bg-brand-50 text-brand-800 dark:border-brand-800 dark:bg-brand-950/50 dark:text-brand-300'
           : 'border-ink-100 bg-ink-50 text-ink-700 dark:border-ink-800 dark:bg-ink-800/60 dark:text-ink-200',
@@ -80,7 +80,7 @@ export function ScheduledTestCard({ test }: { test: ScheduledTestDto }) {
   return (
     <Link
       to={to}
-      className="card card-hover group flex items-center gap-4 p-4 sm:p-5"
+      className="card card-hover group flex items-center gap-3.5 p-4 sm:gap-4 sm:p-5"
     >
       <DateTile iso={test.scheduledAt} live={state === 'live' || state === 'in-progress'} />
       <div className="min-w-0 flex-1">

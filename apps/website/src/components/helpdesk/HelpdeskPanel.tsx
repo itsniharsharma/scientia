@@ -36,9 +36,9 @@ export function HelpdeskPanel({ messages, isSubmitting, onSubmit, onRetry, onClo
       className={[
         'fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xl',
         'dark:border-ink-700 dark:bg-ink-900',
-        // Desktop: docked panel above the floating trigger, bottom-right.
-        'bottom-24 right-4 h-[600px] w-[calc(100vw-2rem)] sm:right-6 sm:w-[420px]',
-        'max-h-[calc(100vh-7.5rem)]',
+        // Phones: a sheet below the top bar. Larger screens: docked above the floating trigger.
+        'inset-x-2 bottom-2 top-16',
+        'sm:inset-x-auto sm:top-auto sm:bottom-24 sm:right-6 sm:h-[600px] sm:w-[420px] sm:max-h-[calc(100vh-7.5rem)]',
       ].join(' ')}
     >
       {/* Header */}

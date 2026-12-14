@@ -66,7 +66,7 @@ export function TestsListBody({ tests }: { tests: ScheduledTestDto[] }) {
           }
         />
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="list-stack">
           {list.map((t) => (
             <ScheduledTestCard key={t.id} test={t} />
           ))}

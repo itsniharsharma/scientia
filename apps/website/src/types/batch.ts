@@ -2,6 +2,8 @@ export interface BatchStudentDto {
   studentId: string;
   username: string;
   fullName: string;
+  phone: string;
+  email: string | null;
   joinedAt: string;
 }
 

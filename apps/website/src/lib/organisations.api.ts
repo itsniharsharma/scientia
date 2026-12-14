@@ -30,11 +30,6 @@ export async function getMyOrganisations(): Promise<OrganisationMembershipDto[]>
   return res.data;
 }
 
-export async function joinOrganisation(organisationId: string): Promise<OrganisationMembershipDto> {
-  const res = await api.post(`/organisations/${organisationId}/join`);
-  return res.data;
-}
-
 export async function listOrganisationStudents(organisationId: string): Promise<StudentOrganisationDto[]> {
   const res = await api.get(`/organisations/${organisationId}/students`);
   return res.data;
@@ -46,6 +41,10 @@ export async function assignStudentToOrganisation(
 ): Promise<StudentOrganisationDto> {
   const res = await api.post(`/organisations/${organisationId}/students`, { username });
   return res.data;
+}
+
+export async function removeStudentFromOrganisation(organisationId: string, studentId: string): Promise<void> {
+  await api.delete(`/organisations/${organisationId}/students/${studentId}`);
 }
 
 // Student-authenticated — read only, always the caller's own assignments.

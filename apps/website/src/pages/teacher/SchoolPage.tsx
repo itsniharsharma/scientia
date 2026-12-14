@@ -38,7 +38,7 @@ export default function SchoolPage() {
           {schools.map((school) => (
             <div
               key={school.organisationId}
-              className="card p-6"
+              className="card p-5 sm:p-6"
             >
               <div className="flex items-center gap-4">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-saffron-50 text-saffron-600 dark:bg-saffron-950/40 dark:text-saffron-400">

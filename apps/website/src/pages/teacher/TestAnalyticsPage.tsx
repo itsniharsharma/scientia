@@ -16,6 +16,7 @@ import { ROUTES } from '../../routes';
 import { useThemeStore } from '../../store/theme.store';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { Icon } from '../../components/ui/Icon';
 import type {
   IntegritySummaryDto,
   TestAnalyticsStudentDto,
@@ -194,13 +195,15 @@ export function TestAnalyticsPage() {
         }
         actions={
           <Link to={ROUTES.TEACHER_TEST_REVIEW(test.id)} className="btn btn-secondary">
-            Review answers
+            <Icon name="eye" size={16} />
+            <span className="sm:hidden">Review</span>
+            <span className="hidden sm:inline">Review answers</span>
           </Link>
         }
       />
 
       {/* Summary cards */}
-      <div className="-mt-2 grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="stat-row -mt-2">
         <StatCard
           label="Highest"
           value={summary.highestScore !== null ? summary.highestScore : '—'}
@@ -217,7 +220,7 @@ export function TestAnalyticsPage() {
       </div>
 
       {/* Bar chart */}
-      <div className="card p-6">
+      <div className="card p-5 sm:p-6">
         <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="section-title">Scores by student</h2>
           {flaggedStudents.length > 0 && (

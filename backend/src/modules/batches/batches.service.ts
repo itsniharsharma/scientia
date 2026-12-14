@@ -79,8 +79,9 @@ export async function getBatch(
     include: {
       _count: { select: { students: true, tests: true } },
       students: {
-        include: { student: { select: { id: true, username: true, fullName: true } } },
-        orderBy: { joinedAt: 'asc' },
+        include: { student: { select: { id: true, username: true, fullName: true, phone: true, email: true } } },
+        // Newest first, so a student the teacher just added is at the top.
+        orderBy: [{ joinedAt: 'desc' }, { studentId: 'asc' }],
       },
       tests: {
         include: { _count: { select: { testQuestions: true, attempts: true } } },
@@ -95,6 +96,8 @@ export async function getBatch(
     studentId: bs.student.id,
     username: bs.student.username,
     fullName: bs.student.fullName,
+    phone: bs.student.phone,
+    email: bs.student.email,
     joinedAt: bs.joinedAt.toISOString(),
   }));
 
@@ -159,7 +162,9 @@ export async function addStudentToBatch(
       },
     });
     if (!membership) {
-      throw new UnprocessableError('Student is not part of this school');
+      throw new UnprocessableError(
+        `@${student.username} is not in your school yet. Add them in School management first.`,
+      );
     }
   }
 
@@ -185,6 +190,8 @@ export async function addStudentToBatch(
     studentId: student.id,
     username: student.username,
     fullName: student.fullName,
+    phone: student.phone,
+    email: student.email,
     joinedAt: bs.joinedAt.toISOString(),
   };
 }

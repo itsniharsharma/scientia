@@ -9,6 +9,7 @@ import type {
 } from '@scientia/types';
 import { Prisma } from '@prisma/client';
 import { toSchoolSlug } from './school-handle';
+import { invalidate, CACHE_KEYS } from '../../shared/cache';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -118,37 +119,6 @@ export async function listMyOrganisations(
   }));
 }
 
-// Teachers self-select an organisation at signup with no approval gate beyond
-// "it exists" — this lets a teacher associate with an ADDITIONAL existing
-// organisation later on that same basis. It is not a student-style
-// assignment: nobody else authorizes it, mirroring the signup dropdown.
-export async function joinOrganisation(
-  teacherId: string,
-  organisationId: string,
-): Promise<OrganisationMembershipDto> {
-  const organisation = await prisma.organisation.findUnique({ where: { id: organisationId } });
-  if (!organisation) throw new NotFoundError('School not found');
-
-  let membership;
-  try {
-    membership = await prisma.teacherOrganisation.create({
-      data: { teacherId, organisationId },
-    });
-  } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-      throw new ConflictError('You are already a member of this school');
-    }
-    throw err;
-  }
-
-  return {
-    organisationId: organisation.id,
-    organisationName: organisation.name,
-    organisationSlug: organisation.slug,
-    joinedAt: membership.createdAt.toISOString(),
-  };
-}
-
 export async function assignStudentToOrganisation(
   organisationId: string,
   teacherId: string,
@@ -173,10 +143,14 @@ export async function assignStudentToOrganisation(
     throw err;
   }
 
+  await invalidate(CACHE_KEYS.studentDashboard(student.id));
+
   return {
     studentId: student.id,
     username: student.username,
     fullName: student.fullName,
+    phone: student.phone,
+    email: student.email,
     organisationId: organisation.id,
     organisationName: organisation.name,
     assignedByTeacherId: teacherId,
@@ -192,19 +166,46 @@ export async function listOrganisationStudents(
 
   const assignments = await prisma.studentOrganisation.findMany({
     where: { organisationId },
-    include: { student: { select: { id: true, username: true, fullName: true } } },
-    orderBy: { createdAt: 'asc' },
+    include: { student: { select: { id: true, username: true, fullName: true, phone: true, email: true } } },
+    // Newest first, so a student the teacher just added is at the top.
+    orderBy: [{ createdAt: 'desc' }, { studentId: 'asc' }],
   });
 
   return assignments.map((a) => ({
     studentId: a.student.id,
     username: a.student.username,
     fullName: a.student.fullName,
+    phone: a.student.phone,
+    email: a.student.email,
     organisationId: organisation.id,
     organisationName: organisation.name,
     assignedByTeacherId: a.assignedByTeacherId,
     createdAt: a.createdAt.toISOString(),
   }));
+}
+
+// Takes a student out of the teacher's school and out of every batch of that
+// school. Their attempts and results are kept.
+export async function removeStudentFromOrganisation(
+  organisationId: string,
+  teacherId: string,
+  studentId: string,
+): Promise<void> {
+  await requireTeacherOrgMember(teacherId, organisationId);
+
+  const batches = await prisma.batch.findMany({
+    where: { organisationId, students: { some: { studentId } } },
+    select: { teacherId: true },
+  });
+
+  const [removed] = await prisma.$transaction([
+    prisma.studentOrganisation.deleteMany({ where: { studentId, organisationId } }),
+    prisma.batchStudent.deleteMany({ where: { studentId, batch: { organisationId } } }),
+  ]);
+  if (removed.count === 0) throw new NotFoundError('This student is not in your school');
+
+  const teachers = [...new Set(batches.map((b) => b.teacherId))];
+  await invalidate(CACHE_KEYS.studentDashboard(studentId), ...teachers.map((t) => CACHE_KEYS.teacherBatches(t)));
 }
 
 // Student-facing — always scoped to the authenticated student's own id.

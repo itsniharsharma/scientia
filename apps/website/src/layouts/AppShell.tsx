@@ -4,7 +4,8 @@ import { useAuthStore } from '../store/auth.store';
 import { logout } from '../lib/auth.api';
 import { ROUTES } from '../routes';
 import { ThemeToggleButton } from '../components/ThemeToggleButton';
-import { Logo, LogoMark } from '../components/ui/Logo';
+import { Logo } from '../components/ui/Logo';
+import { toggleHelpdesk } from '../components/helpdesk/toggle';
 import { Icon, type IconName } from '../components/ui/Icon';
 
 export interface ShellNavItem {
@@ -30,11 +31,13 @@ export function AppShell({
   groups,
   roleLabel,
   homeTo,
+  profileTo,
   footer,
 }: {
   groups: ShellNavGroup[];
   roleLabel: string;
   homeTo: string;
+  profileTo: string;
   footer?: ReactNode;
 }) {
   const { user, clearAuth } = useAuthStore();
@@ -154,10 +157,26 @@ export function AppShell({
           <Icon name="menu" size={24} strokeWidth={2} />
           <span className="text-[15px] font-semibold">{current?.label ?? 'Menu'}</span>
         </button>
-        <div className="ml-auto flex items-center gap-1 pr-1">
-          <ThemeToggleButton />
-          <Link to={homeTo} aria-label="Schoolhunt home" className="flex h-9 w-9 items-center justify-center">
-            <LogoMark size={26} />
+        <div className="ml-auto flex items-center gap-1 pr-1.5">
+          <button
+            onClick={toggleHelpdesk}
+            data-helpdesk-toggle
+            aria-label="Help"
+            className="flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-ink-600 hover:bg-ink-50 active:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z" />
+            </svg>
+            Help
+          </button>
+          <Link
+            to={profileTo}
+            aria-label="My profile"
+            className="flex h-10 w-10 items-center justify-center rounded-full"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-900 text-[13px] font-bold text-white dark:bg-white dark:text-ink-900">
+              {initial}
+            </span>
           </Link>
         </div>
       </header>

@@ -79,7 +79,7 @@ export function InstructionsPage() {
   const late = !notYet && minutesLeft < test.durationMinutes;
   const timeOfDay = (ms: number) =>
     new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-  const dateLabel = new Date(startsAt).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  const dateLabel = new Date(startsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const wrongMark = test.marksWrong === 0 ? '0' : `−${Math.abs(test.marksWrong)}`;
 
   const rules = [
@@ -97,7 +97,7 @@ export function InstructionsPage() {
       </Link>
 
       <div className="card overflow-hidden">
-        <div className="border-b border-ink-100 px-6 py-6 sm:px-8 dark:border-ink-800">
+        <div className="border-b border-ink-100 px-5 py-5 sm:px-8 sm:py-6 dark:border-ink-800">
           <p className="eyebrow">Instructions</p>
           <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink-950 sm:text-[28px] dark:text-white">
             <InstitutePrefix institute={test.institute} />{test.name}
@@ -109,7 +109,7 @@ export function InstructionsPage() {
           </dl>
         </div>
 
-        <div className="grid gap-8 px-6 py-6 sm:px-8 sm:py-8 md:grid-cols-[200px_1fr]">
+        <div className="grid gap-7 px-5 py-5 sm:gap-8 sm:px-8 sm:py-8 md:grid-cols-[200px_1fr]">
           <section>
             <h2 className="eyebrow">Marking</h2>
             <dl className="mt-3 space-y-2.5 text-sm">

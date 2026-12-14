@@ -89,7 +89,7 @@ export function DashboardPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="stat-row">
         <StatCard label="Tests written" value={stats.totalAttempts} />
         <StatCard label="Average" value={stats.averageScore ?? '—'} />
         <StatCard label="Coming up" value={later.length} />
@@ -111,7 +111,7 @@ export function DashboardPage() {
               body="New tests from your teachers will appear here."
             />
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="list-stack">
               {later.slice(0, 4).map((t) => (
                 <ScheduledTestCard key={t.id} test={t} />
               ))}
@@ -129,7 +129,7 @@ export function DashboardPage() {
           {recentAttempts.length === 0 ? (
             <EmptyState compact icon="chart" title="No results yet" body="Finish a test to see your score here." />
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="list-stack">
               {recentAttempts.slice(0, 4).map((a) => (
                 <AttemptCard key={a.id} attempt={a} />
               ))}

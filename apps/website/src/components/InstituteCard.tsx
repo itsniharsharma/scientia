@@ -29,23 +29,25 @@ export function InstituteCard({
   return (
     <div
       className={[
-        'flex flex-col rounded-2xl border bg-white p-5 shadow-sm transition-colors dark:bg-ink-800/60',
-        highlighted
-          ? 'border-brand-300 ring-1 ring-brand-200 dark:border-brand-700 dark:ring-brand-900'
-          : 'border-ink-100 dark:border-ink-800',
+        'card flex flex-col p-4 transition-colors sm:p-5',
+        highlighted ? 'sm:border-brand-300 sm:ring-1 sm:ring-brand-200 dark:sm:border-brand-700 dark:sm:ring-brand-900' : '',
       ].join(' ')}
     >
-      <div className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-base font-bold text-brand-700 dark:bg-brand-950/40 dark:text-brand-400">
+      <div className="flex items-center gap-3.5 sm:items-start sm:gap-4">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-[15px] font-bold text-brand-700 sm:h-12 sm:w-12 sm:text-base dark:bg-brand-950/40 dark:text-brand-400">
           {initials(institute.name)}
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="section-title truncate">{institute.name}</h3>
-          <p className="text-sm font-medium text-brand-700 dark:text-brand-400">@{institute.slug}</p>
+          <h3 className="truncate font-display text-[15px] font-bold text-ink-900 sm:text-base dark:text-white">{institute.name}</h3>
+          <p className="truncate text-[13px] sm:text-sm">
+            <span className="font-medium text-brand-700 dark:text-brand-400">@{institute.slug}</span>
+            <span className="text-ink-500 sm:hidden dark:text-ink-400"> · {plural(institute.studentCount, 'student')}</span>
+          </p>
         </div>
+        {action && <div className="shrink-0 sm:hidden">{action}</div>}
       </div>
 
-      <dl className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500 dark:text-ink-400">
+      <dl className="mt-4 hidden flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500 sm:flex dark:text-ink-400">
         <div>
           <dt className="sr-only">Teachers</dt>
           <dd>{plural(institute.teacherCount, 'teacher')}</dd>
@@ -60,7 +62,7 @@ export function InstituteCard({
         </div>
       </dl>
 
-      {action && <div className="mt-5">{action}</div>}
+      {action && <div className="mt-5 hidden sm:block">{action}</div>}
     </div>
   );
 }

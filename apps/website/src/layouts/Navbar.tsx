@@ -7,6 +7,7 @@ import { Icon } from '../components/ui/Icon';
 import { ROUTES } from '../routes';
 import { useAuthStore } from '../store/auth.store';
 import { logout } from '../lib/auth.api';
+import { toggleHelpdesk } from '../components/helpdesk/toggle';
 
 const PUBLIC_LINKS = [
   { to: ROUTES.INSTITUTES, label: 'Institutes' },
@@ -98,7 +99,13 @@ export function Navbar() {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    // The menu fills the screen on phones: keep the page behind it still.
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
   }, [menuOpen]);
 
   const handleLogout = async () => {
@@ -187,7 +194,15 @@ export function Navbar() {
           </div>
 
           <div className="ml-auto flex items-center gap-1 md:hidden">
-            <ThemeToggleButton />
+            {!isAuthenticated ? (
+              <Link to={ROUTES.STUDENT_LOGIN} className="rounded-lg px-3 py-2 text-[15px] font-semibold text-ink-800 dark:text-ink-100">
+                Log in
+              </Link>
+            ) : (
+              <Link to={home} className="rounded-lg px-3 py-2 text-[15px] font-semibold text-ink-800 dark:text-ink-100">
+                {role === 'TEACHER' ? 'My tests' : 'Dashboard'}
+              </Link>
+            )}
             <button
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
@@ -201,7 +216,7 @@ export function Navbar() {
       </Container>
 
       {menuOpen && (
-        <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-ink-100 bg-white md:hidden dark:border-ink-800 dark:bg-ink-950">
+        <div className="h-[calc(100dvh-4rem)] overflow-y-auto border-t border-ink-100 bg-white md:hidden dark:border-ink-800 dark:bg-ink-950">
           <Container>
             <div className="flex flex-col py-3">
               {PUBLIC_LINKS.map((l) => (
@@ -210,7 +225,23 @@ export function Navbar() {
                   <Icon name="chevronRight" size={16} className="text-ink-400" />
                 </Link>
               ))}
-              <div className="flex flex-col gap-2.5 pb-3 pt-5">
+              <button
+                type="button"
+                data-helpdesk-toggle
+                onClick={() => {
+                  setMenuOpen(false);
+                  toggleHelpdesk();
+                }}
+                className="flex items-center justify-between border-b border-ink-100 py-3.5 text-left text-[15px] font-semibold text-ink-900 dark:border-ink-800 dark:text-white"
+              >
+                Help
+                <Icon name="chevronRight" size={16} className="text-ink-400" />
+              </button>
+              <div className="flex items-center justify-between border-b border-ink-100 py-2 dark:border-ink-800">
+                <span className="text-[15px] font-semibold text-ink-900 dark:text-white">Appearance</span>
+                <ThemeToggleButton />
+              </div>
+              <div className="flex flex-col gap-2.5 pb-3 pt-6">
                 {!isAuthenticated ? (
                   <>
                     <Link to={ROUTES.SIGNUP} className="btn btn-primary btn-lg">Get started</Link>

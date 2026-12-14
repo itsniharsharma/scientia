@@ -49,7 +49,7 @@ export default function StudentBatchDetailPage() {
 
       <h1 className="page-title mb-6"><InstitutePrefix institute={data.institute} />{data.name}</h1>
 
-      <div className="card p-6">
+      <div className="card p-5 sm:p-6">
         <dl className="space-y-4">
           {data.institute && (
             <div className="flex justify-between border-b border-ink-50 pb-4 dark:border-ink-700">

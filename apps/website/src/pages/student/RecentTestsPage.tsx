@@ -34,12 +34,12 @@ export default function RecentTestsPage() {
 
       {attempts && attempts.length > 0 && (
         <>
-          <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
+          <div className="stat-row mb-6">
             <StatCard label="Tests written" value={attempts.length} />
             <StatCard label="Average score" value={avg ?? '—'} />
             <StatCard label="Best score" value={best ?? '—'} tone="green" />
           </div>
-          <div className="flex flex-col gap-3">
+          <div className="list-stack">
             {attempts.map((a) => (
               <AttemptCard key={a.id} attempt={a} />
             ))}

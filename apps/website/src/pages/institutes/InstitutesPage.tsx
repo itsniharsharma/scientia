@@ -64,7 +64,7 @@ export function InstitutesPage() {
               <p className="mb-6 text-sm text-ink-500 dark:text-ink-400">
                 {institutes.length} institute{institutes.length === 1 ? '' : 's'}
               </p>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="list-stack sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
                 {institutes.map((inst) => (
                   <InstituteCard key={inst.id} institute={inst} />
                 ))}

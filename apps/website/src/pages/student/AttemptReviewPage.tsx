@@ -166,7 +166,7 @@ function QuestionCard({ question, number }: { question: ReviewQuestion; number: 
   return (
     <div
       className={[
-        'rounded-2xl border bg-white p-6 shadow-sm dark:bg-ink-800/60',
+        'rounded-xl border bg-white p-4 shadow-card sm:p-6 dark:bg-ink-900',
         question.status === 'correct'
           ? 'border-brand-100 dark:border-brand-900'
           : question.status === 'wrong'
@@ -321,7 +321,7 @@ export function AttemptReviewPage() {
         <Icon name="arrowLeft" size={16} /> Result
       </Link>
 
-      <div className="card flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+      <div className="card flex flex-col gap-5 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div className="min-w-0">
           <p className="eyebrow">Answers and solutions</p>
           <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink-950 dark:text-white">{attempt.testName}</h1>

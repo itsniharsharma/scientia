@@ -1,227 +1,145 @@
 import { useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getBatch, addStudentToBatch, removeStudentFromBatch } from '../../lib/batches.api';
+import { deleteTest } from '../../lib/tests.api';
 import { ROUTES } from '../../routes';
-import type { TestDto } from '../../types/test';
-import type { BatchStudentDto } from '../../types/batch';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Icon } from '../../components/ui/Icon';
+import { EmptyState, LoadingState } from '../../components/ui/EmptyState';
+import { AssignStudentForm, StudentsTable } from '../../components/teacher/StudentRoster';
+import { TestRow } from './TestListPage';
 
-// ─── Status badge ──────────────────────────────────────────────────────────────
-
-function StatusPill({ status }: { status: TestDto['status'] }) {
-  const map: Record<TestDto['status'], string> = {
-    DRAFT: 'badge-gray',
-    SCHEDULED: 'badge-blue',
-    COMPLETED: 'badge-green',
-  };
-  return (
-    <span className={`badge ${map[status]}`}>
-      {status.charAt(0) + status.slice(1).toLowerCase()}
-    </span>
-  );
-}
-
-// ─── Add Student Form ──────────────────────────────────────────────────────────
-
-function AddStudentRow({ batchId }: { batchId: string }) {
-  const [username, setUsername] = useState('');
-  const [error, setError] = useState('');
-  const qc = useQueryClient();
-
-  const mutation = useMutation({
-    mutationFn: () => addStudentToBatch(batchId, username.trim()),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['batch', batchId] });
-      qc.invalidateQueries({ queryKey: ['batches'] });
-      setUsername('');
-      setError('');
-    },
-    onError: (err: Error) => setError(err.message),
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    if (!username.trim()) { setError('Enter a username'); return; }
-    mutation.mutate();
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="flex items-start gap-2 pt-3">
-      <div className="flex-1">
-        <input
-          value={username}
-          onChange={(e) => { setUsername(e.target.value); setError(''); }}
-          placeholder="Student username"
-          className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm text-ink-900 placeholder-ink-400 outline-none ring-brand-500 focus:ring-2 focus:border-transparent dark:border-ink-700 dark:bg-ink-900 dark:text-white dark:placeholder-ink-500"
-        />
-        {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
-      </div>
-      <button
-        type="submit"
-        disabled={mutation.isPending}
-        className="btn btn-primary"
-      >
-        {mutation.isPending ? '…' : 'Add'}
-      </button>
-    </form>
-  );
-}
-
-// ─── Student Row ───────────────────────────────────────────────────────────────
-
-function StudentRow({ student, batchId }: { student: BatchStudentDto; batchId: string }) {
-  const qc = useQueryClient();
-  const [confirming, setConfirming] = useState(false);
-
-  const mutation = useMutation({
-    mutationFn: () => removeStudentFromBatch(batchId, student.studentId),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['batch', batchId] });
-      qc.invalidateQueries({ queryKey: ['batches'] });
-    },
-  });
-
-  return (
-    <div className="flex items-center justify-between py-2.5">
-      <div>
-        <p className="text-sm font-medium text-ink-800 dark:text-ink-100">{student.username}</p>
-        <p className="text-xs text-ink-400 dark:text-ink-500">{student.fullName}</p>
-      </div>
-      <div className="flex items-center gap-2">
-        {confirming ? (
-          <>
-            <span className="text-xs text-ink-500 dark:text-ink-400">Remove?</span>
-            <button
-              onClick={() => { setConfirming(false); mutation.mutate(); }}
-              disabled={mutation.isPending}
-              className="text-xs font-medium text-red-600 hover:underline dark:text-red-400"
-            >
-              Yes
-            </button>
-            <button onClick={() => setConfirming(false)} className="text-xs text-ink-500 hover:underline dark:text-ink-400">
-              No
-            </button>
-          </>
-        ) : (
-          <button
-            onClick={() => setConfirming(true)}
-            className="text-xs text-ink-400 hover:text-red-500 transition-colors dark:text-ink-500 dark:hover:text-red-400"
-          >
-            Remove
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ─── Main Page ────────────────────────────────────────────────────────────────
+type Tab = 'students' | 'tests';
 
 export default function BatchDetailPage() {
-  const { batchId } = useParams<{ batchId: string }>();
-  const navigate = useNavigate();
+  const { batchId = '' } = useParams<{ batchId: string }>();
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get('tab') === 'tests' ? 'tests' : 'students';
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const qc = useQueryClient();
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['batch', batchId],
-    queryFn: () => getBatch(batchId!),
+    queryFn: () => getBatch(batchId),
     enabled: !!batchId,
   });
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-24">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-700 border-t-transparent" />
-      </div>
-    );
-  }
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ['batch', batchId] });
+    void qc.invalidateQueries({ queryKey: ['batches'] });
+  };
 
-  if (error || !data) {
-    return (
-      <div className="notice notice-error">
-        Failed to load batch.
-      </div>
-    );
-  }
+  const removeTest = useMutation({
+    mutationFn: deleteTest,
+    onSuccess: () => {
+      void refresh();
+      void qc.invalidateQueries({ queryKey: ['tests'] });
+    },
+  });
+
+  if (isLoading) return <LoadingState label="Loading batch" />;
+  if (error || !data) return <div className="notice notice-error">Couldn’t load this batch. Please refresh.</div>;
+
+  const tabs: { key: Tab; label: string; count: number }[] = [
+    { key: 'students', label: 'Students', count: data.students.length },
+    { key: 'tests', label: 'Tests', count: data.tests.length },
+  ];
+
+  const newTest = (
+    <Link to={ROUTES.TEACHER_BATCH_TEST_NEW(batchId)} className="btn btn-primary">
+      <Icon name="plus" size={16} /> New test
+    </Link>
+  );
 
   return (
     <div>
-      {/* Header */}
-      <div className="mb-6">
-        <Link
-          to={ROUTES.TEACHER_BATCHES}
-          className="mb-2 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-700 dark:text-ink-400 dark:hover:text-ink-200"
-        >
-          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
-          All Batches
-        </Link>
-        <div className="flex items-center justify-between">
-          <h1 className="page-title">{data.name}</h1>
+      <PageHeader
+        back={{ to: ROUTES.TEACHER_BATCHES, label: 'Batches' }}
+        title={data.name}
+        subtitle={`${data.students.length} student${data.students.length === 1 ? '' : 's'} · ${data.tests.length} test${data.tests.length === 1 ? '' : 's'}`}
+        actions={newTest}
+      />
+
+      <div role="tablist" aria-label="Batch sections" className="mb-5 flex gap-1 overflow-x-auto border-b border-ink-100 dark:border-ink-800">
+        {tabs.map((t) => (
           <button
-            onClick={() => navigate(ROUTES.TEACHER_BATCH_TEST_NEW(batchId!))}
-            className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 transition-colors dark:bg-brand-600 dark:hover:bg-brand-700"
+            key={t.key}
+            role="tab"
+            id={`tab-${t.key}`}
+            aria-selected={tab === t.key}
+            aria-controls={`panel-${t.key}`}
+            onClick={() => setParams(t.key === 'students' ? {} : { tab: t.key }, { replace: true })}
+            className={[
+              '-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-sm font-semibold transition-colors sm:gap-2 sm:px-3',
+              tab === t.key
+                ? 'border-brand-700 text-ink-900 dark:border-brand-400 dark:text-white'
+                : 'border-transparent text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-200',
+            ].join(' ')}
           >
-            New test
+            {t.label}
+            <span className="tabular rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-semibold text-ink-600 dark:bg-ink-800 dark:text-ink-300">
+              {t.count}
+            </span>
           </button>
-        </div>
-        <p className="mt-1 text-sm text-ink-500 dark:text-ink-400">
-          {data.studentCount} student{data.studentCount !== 1 ? 's' : ''} · {data.testCount} test{data.testCount !== 1 ? 's' : ''}
-        </p>
+        ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Students panel */}
-        <div className="card p-6">
-          <h2 className="section-title mb-1">Students</h2>
-          <p className="mb-3 text-xs text-ink-400 dark:text-ink-500">Add students by their username.</p>
-
-          <AddStudentRow batchId={batchId!} />
+      {tab === 'students' ? (
+        <div role="tabpanel" id="panel-students" aria-labelledby="tab-students" className="space-y-5">
+          <AssignStudentForm
+            assign={async (username) => {
+              const added = await addStudentToBatch(batchId, username);
+              await refresh();
+              return added;
+            }}
+            onAdded={setHighlightId}
+            hint={
+              <>
+                Only students already in your school can be added. New student?{' '}
+                <Link to={ROUTES.TEACHER_STUDENTS} className="font-medium text-brand-700 hover:underline dark:text-brand-400">
+                  Add them in School management
+                </Link>{' '}
+                first.
+              </>
+            }
+          />
 
           {data.students.length === 0 ? (
-            <p className="mt-6 text-center text-sm text-ink-400 dark:text-ink-500">No students yet.</p>
+            <EmptyState icon="users" title="No students in this batch" body="Add students from your school by their username above." />
           ) : (
-            <div className="mt-3 divide-y divide-ink-100 dark:divide-ink-700">
-              {data.students.map((student) => (
-                <StudentRow key={student.studentId} student={student} batchId={batchId!} />
-              ))}
-            </div>
+            <StudentsTable
+              students={data.students}
+              highlightId={highlightId}
+              remove={async (studentId) => {
+                await removeStudentFromBatch(batchId, studentId);
+                await refresh();
+              }}
+              confirmText={(s) => `Remove ${s.fullName} (@${s.username}) from ${data.name}? They stay in your school.`}
+              removeLabel={(s) => `Remove ${s.fullName} from batch`}
+            />
           )}
         </div>
-
-        {/* Tests panel */}
-        <div className="card p-6">
-          <h2 className="section-title mb-4">Tests</h2>
-
+      ) : (
+        <div role="tabpanel" id="panel-tests" aria-labelledby="tab-tests">
           {data.tests.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <svg className="mb-3 h-8 w-8 text-ink-300 dark:text-ink-600" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-              </svg>
-              <p className="text-sm text-ink-400 dark:text-ink-500">No tests in this batch yet.</p>
-            </div>
+            <EmptyState icon="clipboard" title="No tests in this batch" body="Create a test and schedule it for this batch." action={newTest} />
           ) : (
-            <div className="space-y-3">
-              {data.tests.map((test: TestDto) => (
-                <div
-                  key={test.id}
-                  className="flex items-center justify-between rounded-xl border border-ink-100 bg-ink-50 px-4 py-3 cursor-pointer hover:border-ink-200 transition-colors dark:border-ink-700 dark:bg-ink-900/60 dark:hover:border-ink-600"
-                  onClick={() => navigate(ROUTES.TEACHER_TEST(test.id))}
-                >
-                  <div>
-                    <p className="text-sm font-medium text-ink-800 dark:text-ink-100">{test.name}</p>
-                    <p className="mt-0.5 text-xs text-ink-400 dark:text-ink-500">
-                      {test.questionCount}Q · {test.durationMinutes}min
-                    </p>
-                  </div>
-                  <StatusPill status={test.status} />
-                </div>
+            <ul className="card divide-y divide-ink-100 overflow-hidden dark:divide-ink-800">
+              {data.tests.map((t) => (
+                <TestRow
+                  key={t.id}
+                  test={t}
+                  hideBatch
+                  onDelete={(id) => {
+                    if (window.confirm('Delete this draft test? This cannot be undone.')) removeTest.mutate(id);
+                  }}
+                />
               ))}
-            </div>
+            </ul>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 }

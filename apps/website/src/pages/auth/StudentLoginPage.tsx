@@ -60,12 +60,7 @@ export function StudentLoginPage() {
           </Link>
         </div>
         <h1 className="font-display text-[28px] font-extrabold tracking-tight text-ink-900 dark:text-white">Welcome back</h1>
-        <p className="mt-2 text-[15px] text-ink-500 dark:text-ink-400">
-          {'New here? '}
-          <Link to={ROUTES.SIGNUP} className="link">
-            Create your account
-          </Link>
-        </p>
+        <p className="mt-2 text-[15px] text-ink-500 dark:text-ink-400">Sign in with your username.</p>
       </div>
 
       {serverError && (
@@ -114,6 +109,9 @@ export function StudentLoginPage() {
         )}
       </form>
 
+      <p className="mt-8 text-sm text-ink-500 dark:text-ink-400">
+        New student? <Link to={ROUTES.SIGNUP} className="link">Create your account</Link>
+      </p>
     </div>
   );
 }

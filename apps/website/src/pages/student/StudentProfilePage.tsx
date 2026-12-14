@@ -40,7 +40,7 @@ export default function StudentProfilePage() {
     <div className="max-w-lg">
       <h1 className="page-title mb-6">Profile</h1>
 
-      <div className="card p-6">
+      <div className="card p-5 sm:p-6">
         <div className="flex items-center gap-4 pb-5 border-b border-ink-100 dark:border-ink-700">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-xl font-bold text-white dark:bg-brand-600">
             {initial}

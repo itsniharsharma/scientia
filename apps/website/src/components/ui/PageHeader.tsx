@@ -16,7 +16,7 @@ export function PageHeader({
   eyebrow?: ReactNode;
 }) {
   return (
-    <div className="mb-6 sm:mb-8">
+    <div className="mb-5 sm:mb-8">
       {back && (
         <Link
           to={back.to}
@@ -26,13 +26,13 @@ export function PageHeader({
           {back.label}
         </Link>
       )}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-3 sm:items-end sm:gap-4">
+        <div className="min-w-0 flex-1">
           {eyebrow && <div className="eyebrow mb-1.5">{eyebrow}</div>}
           <h1 className="page-title">{title}</h1>
           {subtitle && <p className="page-subtitle">{subtitle}</p>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
       </div>
     </div>
   );

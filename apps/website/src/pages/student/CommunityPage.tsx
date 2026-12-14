@@ -4,6 +4,8 @@ import { listCommunityInstitutes, joinInstitute, leaveInstitute } from '../../li
 import { getApiErrorMessage } from '../../lib/api-error';
 import { InstituteCard } from '../../components/InstituteCard';
 import { Icon } from '../../components/ui/Icon';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { EmptyState, LoadingState } from '../../components/ui/EmptyState';
 import type { CommunityInstituteDto } from '../../types/organisation';
 
 // Everything on the student side that depends on which institutes they are in.
@@ -44,14 +46,15 @@ export default function CommunityPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="page-title">Institutes</h1>
-        <p className="page-subtitle max-w-2xl">
-          Join the schools and coaching institutes you study with. Their batches and tests appear on your dashboard,
-          marked with the institute's @id.
-          {joinedCount > 0 && ` You're in ${joinedCount} institute${joinedCount === 1 ? '' : 's'}.`}
-        </p>
-      </div>
+      <PageHeader
+        title="Institutes"
+        subtitle={
+          <>
+            Join the institutes you study with to see their tests.
+            {joinedCount > 0 && ` You’re in ${joinedCount}.`}
+          </>
+        }
+      />
 
       {error && (
         <div className="notice notice-error mb-5">
@@ -60,19 +63,15 @@ export default function CommunityPage() {
       )}
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-24">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-700 border-t-transparent" />
-        </div>
+        <LoadingState label="Loading institutes" />
       ) : isError ? (
         <div className="notice notice-error">
           Failed to load institutes.
         </div>
       ) : institutes.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-ink-200 py-16 text-center dark:border-ink-700 bg-white dark:bg-ink-900/40">
-          <p className="text-sm text-ink-500 dark:text-ink-400">No institutes have registered yet.</p>
-        </div>
+        <EmptyState icon="building" title="No institutes yet" body="When institutes register, you can join them here." />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="list-stack sm:grid sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
           {institutes.map((inst) => {
             const busy = toggle.isPending && toggle.variables?.id === inst.id;
             return (
@@ -89,7 +88,7 @@ export default function CommunityPage() {
                     disabled={busy}
                     onClick={() => toggle.mutate(inst)}
                     className={[
-                      'group flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60',
+                      'group flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors disabled:opacity-60 sm:w-full sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm',
                       inst.joined
                         ? 'border border-brand-200 bg-brand-50 text-brand-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-brand-900 dark:bg-brand-950/30 dark:text-brand-400 dark:hover:border-red-900 dark:hover:bg-red-950/30 dark:hover:text-red-400'
                         : 'bg-brand-700 text-white hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-700',

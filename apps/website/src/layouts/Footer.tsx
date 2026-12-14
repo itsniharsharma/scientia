@@ -33,8 +33,8 @@ export function Footer() {
   return (
     <footer className="bg-ink-950 text-ink-300">
       <Container>
-        <div className="grid gap-12 py-16 md:grid-cols-[1.4fr_repeat(3,1fr)]">
-          <div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-12 sm:py-16 md:grid-cols-[1.4fr_repeat(3,1fr)] md:gap-12">
+          <div className="col-span-2 md:col-span-1">
             <Link to={ROUTES.HOME} aria-label="Schoolhunt home">
               <Logo inverted />
             </Link>

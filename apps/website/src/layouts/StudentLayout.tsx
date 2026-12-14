@@ -38,5 +38,5 @@ export function StudentLayout() {
     flushStoredIntegrityEvents();
   }, []);
 
-  return <AppShell groups={GROUPS} roleLabel="Student" homeTo={ROUTES.STUDENT_DASHBOARD} />;
+  return <AppShell groups={GROUPS} roleLabel="Student" homeTo={ROUTES.STUDENT_DASHBOARD} profileTo={ROUTES.STUDENT_PROFILE} />;
 }

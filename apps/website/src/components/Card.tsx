@@ -9,7 +9,7 @@ export function Card({ children, hover, className = '', ...props }: CardProps) {
   return (
     <div
       className={[
-        'card p-6',
+        'card p-5 sm:p-6',
         hover ? 'card-hover' : '',
         className,
       ]

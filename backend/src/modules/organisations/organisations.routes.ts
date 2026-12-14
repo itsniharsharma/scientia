@@ -38,12 +38,12 @@ router.get('/directory', OrganisationsController.listInstituteDirectory);
 router.use(authenticate, requireRole('TEACHER'));
 
 router.get('/mine', OrganisationsController.listMyOrganisations);
-router.post('/:organisationId/join', OrganisationsController.joinOrganisation);
 router.get('/:organisationId/students', OrganisationsController.listOrganisationStudents);
 router.post(
   '/:organisationId/students',
   validate(assignStudentToOrganisationSchema),
   OrganisationsController.assignStudent,
 );
+router.delete('/:organisationId/students/:studentId', OrganisationsController.removeStudent);
 
 export default router;

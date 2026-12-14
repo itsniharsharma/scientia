@@ -123,7 +123,7 @@ export function ContactPage() {
             )}
           </div>
 
-          <div className="card p-6 shadow-lift sm:p-8">
+          <div className="card p-5 shadow-lift sm:p-8">
             {submitted ? (
               <div className="py-10 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-400">
