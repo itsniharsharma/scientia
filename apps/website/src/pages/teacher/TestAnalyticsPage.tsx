@@ -179,20 +179,7 @@ export function TestAnalyticsPage() {
         back={{ to: ROUTES.TEACHER_TESTS, label: 'Tests' }}
         eyebrow="Analytics"
         title={test.name}
-        subtitle={
-          <>
-            {hasSubmissions
-              ? `${students.length} submission${students.length === 1 ? '' : 's'}`
-              : 'No submissions yet'}
-            {inProgress.length > 0 && ` · ${inProgress.length} writing now`}
-            {flaggedStudents.length > 0 && (
-              <span className="text-red-600 dark:text-red-400">
-                {' · '}
-                {flaggedStudents.length} flagged
-              </span>
-            )}
-          </>
-        }
+        subtitle={inProgress.length > 0 ? `${inProgress.length} writing now` : undefined}
         actions={
           <Link to={ROUTES.TEACHER_TEST_REVIEW(test.id)} className="btn btn-secondary">
             <Icon name="eye" size={16} />
@@ -221,14 +208,7 @@ export function TestAnalyticsPage() {
 
       {/* Bar chart */}
       <div className="card p-5 sm:p-6">
-        <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="section-title">Scores by student</h2>
-          {flaggedStudents.length > 0 && (
-            <p className="text-xs text-red-600 dark:text-red-400">
-              {FLAG} Flagged — switched tab or app, left the exam window or pressed a screenshot key
-            </p>
-          )}
-        </div>
+        <h2 className="section-title mb-6">Scores by student</h2>
 
         {!hasSubmissions ? (
           <EmptyState compact icon="chart" title="No submissions yet" body="Scores show here as students submit." />

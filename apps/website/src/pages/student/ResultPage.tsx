@@ -68,7 +68,6 @@ export function ResultPage() {
   const percentage = maxScore > 0 ? Math.max(0, Math.round((score / maxScore) * 100)) : 0;
   const accuracy = correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 100) : null;
   const submittedAt = new Date(attempt.submittedAt!);
-  const minutesTaken = Math.max(1, Math.round((submittedAt.getTime() - Date.parse(attempt.startedAt)) / 60_000));
   const counts: PieCounts = { correct, wrong, unattempted };
   const sections = attempt.sections ?? [];
   const shares = sharePercents(counts);
@@ -102,8 +101,6 @@ export function ResultPage() {
             </h1>
             <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400">
               {submittedAt.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-              {' · '}
-              {percentage}% of marks
             </p>
           </div>
         </div>
@@ -112,7 +109,7 @@ export function ResultPage() {
           <Stat label="Correct" value={correct} sub={`+${correctPoints} marks`} dot={PIE_SLICES[0].dot} />
           <Stat label="Wrong" value={wrong} sub={`${otherPoints > 0 ? '+' : otherPoints < 0 ? '−' : ''}${Math.abs(otherPoints)} marks`} dot={PIE_SLICES[1].dot} />
           <Stat label="Not answered" value={unattempted} sub="0 marks" dot={PIE_SLICES[2].dot} />
-          <Stat label="Accuracy" value={accuracy === null ? '—' : `${accuracy}%`} sub={`${minutesTaken} of ${attempt.test.durationMinutes} min used`} />
+          <Stat label="Accuracy" value={accuracy === null ? '—' : `${accuracy}%`} />
         </dl>
 
         <div className="border-t border-ink-100 px-5 py-5 sm:px-8 dark:border-ink-800">
@@ -232,7 +229,7 @@ function ScoreRing({ percentage, strokeClass, children }: { percentage: number; 
   );
 }
 
-function Stat({ label, value, sub, dot }: { label: string; value: number | string; sub: string; dot?: string }) {
+function Stat({ label, value, sub, dot }: { label: string; value: number | string; sub?: string; dot?: string }) {
   return (
     <div className="border-ink-100 px-5 py-4 odd:border-r sm:border-r sm:px-8 sm:last:border-r-0 dark:border-ink-800 [&:nth-child(-n+2)]:border-b sm:[&:nth-child(-n+2)]:border-b-0">
       <dt className="flex items-center gap-1.5 text-xs font-medium text-ink-500 dark:text-ink-400">
@@ -240,7 +237,7 @@ function Stat({ label, value, sub, dot }: { label: string; value: number | strin
         {label}
       </dt>
       <dd className="tabular mt-1 font-display text-2xl font-bold text-ink-900 dark:text-white">{value}</dd>
-      <dd className="tabular text-xs text-ink-500 dark:text-ink-400">{sub}</dd>
+      {sub && <dd className="tabular text-xs text-ink-500 dark:text-ink-400">{sub}</dd>}
     </div>
   );
 }

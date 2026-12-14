@@ -12,7 +12,7 @@ const lastNameSchema = z
   .min(1, 'Last name is required')
   .max(50, 'Last name must be 50 characters or less');
 
-const phoneSchema = z
+export const phoneSchema = z
   .string({ required_error: 'Phone number is required' })
   .trim()
   .regex(
@@ -34,7 +34,7 @@ const passwordSchema = z
   .string({ required_error: 'Password is required' })
   .min(8, 'Password must be at least 8 characters');
 
-const emailSchema = z
+export const emailSchema = z
   .string({ required_error: 'Email is required' })
   .trim()
   .toLowerCase()

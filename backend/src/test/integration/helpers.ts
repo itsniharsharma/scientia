@@ -3,7 +3,10 @@ import app from '../../app';
 import { prisma } from '../../lib/prisma';
 
 // Unique prefix per test run so parallel runs don't collide
-export const RUN_ID = `it_${Date.now()}_`;
+// The random part keeps two files started in the same millisecond apart, so one
+// file's cleanup never deletes another file's rows.
+// Base 36 keeps it shorter than before (usernames are capped at 30 characters).
+export const RUN_ID = `it_${Date.now().toString(36)}${Math.floor(Math.random() * 36 ** 3).toString(36).padStart(3, '0')}_`;
 let counter = 0;
 function uniqueSuffix(): string {
   counter += 1;

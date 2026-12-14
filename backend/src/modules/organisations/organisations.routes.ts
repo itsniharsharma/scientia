@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { registerOrganisationSchema, assignStudentToOrganisationSchema } from '@scientia/validators';
+import {
+  registerOrganisationSchema,
+  assignStudentToOrganisationSchema,
+  updateOrganisationStudentSchema,
+} from '@scientia/validators';
 import { validate } from '../../shared/middleware/validate';
 import { authenticate } from '../../shared/middleware/authenticate';
 import { requireRole } from '../../shared/middleware/require-role';
@@ -43,6 +47,11 @@ router.post(
   '/:organisationId/students',
   validate(assignStudentToOrganisationSchema),
   OrganisationsController.assignStudent,
+);
+router.patch(
+  '/:organisationId/students/:studentId',
+  validate(updateOrganisationStudentSchema),
+  OrganisationsController.updateStudent,
 );
 router.delete('/:organisationId/students/:studentId', OrganisationsController.removeStudent);
 

@@ -5,6 +5,7 @@ import {
   listOrganisationStudents,
   assignStudentToOrganisation,
   removeStudentFromOrganisation,
+  updateOrganisationStudent,
 } from '../../lib/organisations.api';
 import { getApiErrorMessage } from '../../lib/api-error';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -104,6 +105,11 @@ export default function OrganisationPage() {
               await qc.invalidateQueries({ queryKey: ['organisation-students', activeOrgId] });
               void qc.invalidateQueries({ queryKey: ['batch'] });
               void qc.invalidateQueries({ queryKey: ['batches'] });
+            }}
+            edit={async (studentId, data) => {
+              await updateOrganisationStudent(activeOrgId, studentId, data);
+              await qc.invalidateQueries({ queryKey: ['organisation-students', activeOrgId] });
+              void qc.invalidateQueries({ queryKey: ['batch'] });
             }}
             confirmText={(s) =>
               `Remove ${s.fullName} (@${s.username}) from your school? They will also leave this school's batches. Past results are kept.`

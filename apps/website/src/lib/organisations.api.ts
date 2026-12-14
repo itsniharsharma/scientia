@@ -47,6 +47,21 @@ export async function removeStudentFromOrganisation(organisationId: string, stud
   await api.delete(`/organisations/${organisationId}/students/${studentId}`);
 }
 
+export interface StudentRecordInput {
+  fullName: string;
+  phone: string;
+  email: string | null;
+}
+
+export async function updateOrganisationStudent(
+  organisationId: string,
+  studentId: string,
+  data: StudentRecordInput,
+): Promise<StudentOrganisationDto> {
+  const res = await api.patch(`/organisations/${organisationId}/students/${studentId}`, data);
+  return res.data;
+}
+
 // Student-authenticated — read only, always the caller's own assignments.
 export async function getMyStudentOrganisations(): Promise<OrganisationMembershipDto[]> {
   const res = await api.get('/student/organisations');

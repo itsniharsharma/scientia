@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { getApiErrorMessage } from '../../lib/api-error';
+import type { StudentRecordInput } from '../../lib/organisations.api';
 import { Icon } from '../ui/Icon';
 
 export interface RosterStudent {
@@ -79,21 +80,127 @@ export function AssignStudentForm({
   );
 }
 
-/** Student name | Username | Phone | Email | Joined | Remove. */
+/** Fixes a student's name, phone or email. A sheet on phones, a dialog on larger screens. */
+function EditStudentDialog({
+  student,
+  save,
+  onClose,
+}: {
+  student: RosterStudent;
+  save: (data: StudentRecordInput) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [fullName, setFullName] = useState(student.fullName);
+  const [phone, setPhone] = useState(student.phone);
+  const [email, setEmail] = useState(student.email ?? '');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const mutation = useMutation({
+    mutationFn: () => save({ fullName: fullName.trim(), phone: phone.trim(), email: email.trim() || null }),
+    onSuccess: onClose,
+    onError: (err) => {
+      const details = (err as { response?: { data?: { details?: { message?: string }[] } } }).response?.data?.details;
+      setError(details?.[0]?.message ?? getApiErrorMessage(err, 'Could not save the changes.'));
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!fullName.trim()) return setError('Enter the student’s name');
+    if (!/^[6-9]\d{9}$/.test(phone.trim())) return setError('Enter a 10-digit mobile number');
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter a valid email, or leave it empty');
+    mutation.mutate();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <button aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-ink-950/50" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-student-title"
+        className="relative w-full rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-pop sm:max-w-sm sm:rounded-xl sm:p-6 dark:bg-ink-900"
+      >
+        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink-200 sm:hidden dark:bg-ink-700" aria-hidden="true" />
+        <h2 id="edit-student-title" className="font-display text-lg font-bold text-ink-900 dark:text-white">
+          Edit student
+        </h2>
+        <p className="mt-0.5 text-sm text-ink-500 dark:text-ink-400">@{student.username}</p>
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <div>
+            <label htmlFor="edit-student-name" className="label">Student name</label>
+            <input
+              id="edit-student-name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              autoFocus
+              className="input mt-1.5"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-student-phone" className="label">Phone</label>
+            <input
+              id="edit-student-phone"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              inputMode="numeric"
+              maxLength={10}
+              className="input tabular mt-1.5"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-student-email" className="label">Email</label>
+            <input
+              id="edit-student-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Optional"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="input mt-1.5"
+            />
+          </div>
+          {error && <p className="field-error">{error}</p>}
+          <div className="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:justify-end">
+            <button type="button" onClick={onClose} className="btn btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" disabled={mutation.isPending} className="btn btn-primary">
+              {mutation.isPending ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/** Student name | Username | Phone | Email | Joined | Edit, Remove. Edit shows only when `edit` is given. */
 export function StudentsTable({
   students,
   highlightId,
   remove,
+  edit,
   confirmText,
   removeLabel,
 }: {
   students: RosterStudent[];
   highlightId: string | null;
   remove: (studentId: string) => Promise<void>;
+  edit?: (studentId: string, data: StudentRecordInput) => Promise<void>;
   confirmText: (s: RosterStudent) => string;
   removeLabel: (s: RosterStudent) => string;
 }) {
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState<RosterStudent | null>(null);
 
   const mutation = useMutation({
     mutationFn: remove,
@@ -139,6 +246,15 @@ export function StudentsTable({
                   {s.email && ` · ${s.email}`}
                 </p>
               </div>
+              {edit && (
+                <button
+                  onClick={() => setEditing(s)}
+                  aria-label={`Edit ${s.fullName}`}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-400 hover:bg-ink-100 hover:text-ink-700 active:bg-ink-100 dark:text-ink-500 dark:hover:bg-ink-800 dark:hover:text-ink-200"
+                >
+                  <Icon name="edit" size={17} />
+                </button>
+              )}
               <button
                 onClick={() => onRemove(s)}
                 disabled={removing}
@@ -193,6 +309,16 @@ export function StudentsTable({
                     </td>
                     <td className="tabular px-5 py-3.5 text-ink-600 dark:text-ink-300">{joinedOn(s.joinedAt)}</td>
                     <td className="px-5 py-2.5 text-right">
+                      {edit && (
+                        <button
+                          onClick={() => setEditing(s)}
+                          aria-label={`Edit ${s.fullName}`}
+                          className="btn btn-sm btn-ghost mr-1"
+                        >
+                          <Icon name="edit" size={15} />
+                          Edit
+                        </button>
+                      )}
                       <button
                         onClick={() => onRemove(s)}
                         disabled={removing}
@@ -210,6 +336,14 @@ export function StudentsTable({
           </table>
         </div>
       </div>
+
+      {edit && editing && (
+        <EditStudentDialog
+          student={editing}
+          save={(data) => edit(editing.studentId, data)}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </>
   );
 }

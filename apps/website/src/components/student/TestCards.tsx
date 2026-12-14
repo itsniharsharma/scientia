@@ -49,7 +49,6 @@ export function ScheduledTestCard({ test }: { test: ScheduledTestDto }) {
   const state = testState(test);
   const finished = state === 'finished' && test.attemptId;
   const to = finished ? ROUTES.STUDENT_RESULT(test.attemptId!) : ROUTES.STUDENT_TEST_INSTRUCTIONS(test.id);
-  const wrong = test.marksWrong === 0 ? '0' : `−${Math.abs(test.marksWrong)}`;
 
   const status = {
     live: (
@@ -88,12 +87,7 @@ export function ScheduledTestCard({ test }: { test: ScheduledTestDto }) {
         <h3 className="mt-0.5 truncate font-display text-[15px] font-bold text-ink-900 sm:text-base dark:text-white">
           {test.name}
         </h3>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          {status}
-          <span className="text-xs text-ink-500 dark:text-ink-400">
-            {test.questionCount} Qs · {test.durationMinutes} min · +{test.marksCorrect}/{wrong}
-          </span>
-        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">{status}</div>
       </div>
       <span className={`btn btn-sm hidden shrink-0 sm:inline-flex ${action.cls}`}>{action.label}</span>
       <Icon name="chevronRight" size={18} className="shrink-0 text-ink-300 sm:hidden dark:text-ink-600" />
@@ -119,21 +113,13 @@ export function AttemptCard({ attempt }: { attempt: AttemptSummaryDto }) {
           {attempt.testName}
         </h3>
         <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
-          {day(when)} · {attempt.questionCount} questions
-          {attempt.status === 'EXPIRED' && ' · time ran out'}
+          {day(when)}
           {attempt.status === 'IN_PROGRESS' && ' · in progress'}
         </p>
         {done && total > 0 && (
-          <div className="mt-3 flex items-center gap-3">
-            <div className="flex h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800">
-              <span className="bg-brand-600" style={{ width: `${pctCorrect}%` }} />
-              <span className="bg-red-400" style={{ width: `${pctWrong}%` }} />
-            </div>
-            <span className="shrink-0 text-[11px] text-ink-500 tabular dark:text-ink-400">
-              <span className="font-semibold text-brand-700 dark:text-brand-400">{attempt.correctCount}</span> right ·{' '}
-              <span className="font-semibold text-red-600 dark:text-red-400">{attempt.wrongCount}</span> wrong ·{' '}
-              {attempt.unattemptedCount} left
-            </span>
+          <div className="mt-3 flex h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800">
+            <span className="bg-brand-600" style={{ width: `${pctCorrect}%` }} />
+            <span className="bg-red-400" style={{ width: `${pctWrong}%` }} />
           </div>
         )}
       </div>

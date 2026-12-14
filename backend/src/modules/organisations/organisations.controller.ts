@@ -101,3 +101,21 @@ export async function removeStudent(
     next(err);
   }
 }
+
+export async function updateStudent(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const student = await OrganisationsService.updateOrganisationStudent(
+      req.params.organisationId,
+      req.user!.userId,
+      req.params.studentId,
+      req.body,
+    );
+    res.json(student);
+  } catch (err) {
+    next(err);
+  }
+}

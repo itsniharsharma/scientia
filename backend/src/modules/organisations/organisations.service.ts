@@ -1,6 +1,10 @@
 import { prisma } from '../../lib/prisma';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/errors';
-import type { RegisterOrganisationInput, AssignStudentToOrganisationInput } from '@scientia/validators';
+import type {
+  RegisterOrganisationInput,
+  AssignStudentToOrganisationInput,
+  UpdateOrganisationStudentInput,
+} from '@scientia/validators';
 import type {
   InstituteDirectoryEntryDto,
   OrganisationDto,
@@ -183,6 +187,65 @@ export async function listOrganisationStudents(
     assignedByTeacherId: a.assignedByTeacherId,
     createdAt: a.createdAt.toISOString(),
   }));
+}
+
+// A teacher corrects the name, phone or email of a student in their school.
+// The membership check runs first; the update only matches a student who is
+// in this school, so a teacher cannot edit anyone else's account.
+export async function updateOrganisationStudent(
+  organisationId: string,
+  teacherId: string,
+  studentId: string,
+  data: UpdateOrganisationStudentInput,
+): Promise<StudentOrganisationDto> {
+  const organisation = await requireTeacherOrgMember(teacherId, organisationId);
+
+  let student;
+  try {
+    student = await prisma.student.update({
+      where: { id: studentId, studentOrganisations: { some: { organisationId } } },
+      data: { fullName: data.fullName, phone: data.phone, email: data.email },
+      select: {
+        id: true,
+        username: true,
+        fullName: true,
+        phone: true,
+        email: true,
+        studentOrganisations: {
+          where: { organisationId },
+          select: { assignedByTeacherId: true, createdAt: true },
+        },
+      },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      if (err.code === 'P2025') throw new NotFoundError('This student is not in your school');
+      if (err.code === 'P2002') {
+        const target = String((err.meta as { target?: unknown } | undefined)?.target ?? '');
+        throw new ConflictError(
+          target.includes('email')
+            ? 'Another account already uses this email'
+            : 'Another account already uses this phone number',
+        );
+      }
+    }
+    throw err;
+  }
+
+  await invalidate(CACHE_KEYS.studentDashboard(studentId));
+
+  const membership = student.studentOrganisations[0];
+  return {
+    studentId: student.id,
+    username: student.username,
+    fullName: student.fullName,
+    phone: student.phone,
+    email: student.email,
+    organisationId: organisation.id,
+    organisationName: organisation.name,
+    assignedByTeacherId: membership.assignedByTeacherId,
+    createdAt: membership.createdAt.toISOString(),
+  };
 }
 
 // Takes a student out of the teacher's school and out of every batch of that
