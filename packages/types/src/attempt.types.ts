@@ -1,5 +1,4 @@
 import type { InstituteRefDto } from './organisation.types';
-import type { TestQuestionDto } from './test.types';
 
 export type AttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED';
 
@@ -14,6 +13,7 @@ export interface ResponseDto {
   selectedAnswerJson: SelectedAnswer | null;
   isCorrect: boolean | null;
   answeredAt: string | null;
+  markedForReview: boolean;
 }
 
 export interface AttemptDto {
@@ -27,25 +27,63 @@ export interface AttemptDto {
   correctCount: number | null;
   wrongCount: number | null;
   unattemptedCount: number | null;
+  /** When this student's time runs out: the test's end, or a teacher-granted extension. */
+  deadline: string;
 }
 
-export interface AttemptTestMeta {
+export interface MarkingScheme {
+  marksCorrect: number;
+  /** Usually negative, e.g. -1. */
+  marksWrong: number;
+  /** Multi-correct: +1 per correct option picked, if no wrong option is picked. */
+  multiPartial: boolean;
+}
+
+export interface AttemptTestMeta extends MarkingScheme {
   id: string;
   name: string;
   durationMinutes: number;
   scheduledAt: string;
+  /** End of the test window for everyone (scheduledAt + duration). */
+  endsAt: string;
   questionCount: number;
+  maxScore: number;
+}
+
+/** An option as a student sees it during the exam: never says which is correct. */
+export interface ExamOptionDto {
+  id: string;
+  position: number;
+  optionText: string | null;
+  optionImageUrl: string | null;
+  latexContent?: string | null;
+}
+
+/** A question as a student sees it during the exam: no answer key. */
+export interface ExamQuestionDto {
+  id: string;
+  position: number;
+  questionText: string | null;
+  questionImageUrl: string | null;
+  latexContent: string | null;
+  questionType: 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'INTEGER';
+  optionsJson: ExamOptionDto[];
 }
 
 export interface AttemptWithDetailsDto extends AttemptDto {
   test: AttemptTestMeta;
-  questions: TestQuestionDto[];
+  questions: ExamQuestionDto[];
   responses: ResponseDto[];
+  /** Server clock when this was sent, so the exam timer never trusts the device clock. */
+  serverNow: string;
+  /** When answers and solutions can be viewed: once the test is over for everyone. */
+  reviewAvailableAt: string;
 }
 
 export interface SaveResponseInput {
   testQuestionId: string;
   selectedAnswerJson: SelectedAnswer | null;
+  markedForReview?: boolean;
 }
 
 export interface ScheduledTestDto {
@@ -57,6 +95,11 @@ export interface ScheduledTestDto {
   attempted: boolean;
   attemptId: string | null;
   attemptStatus: AttemptStatus | null;
+  /** End of the window for this student (includes any extra time granted). */
+  endsAt: string;
+  marksCorrect: number;
+  marksWrong: number;
+  multiPartial: boolean;
   institute: InstituteRefDto | null;
 }
 

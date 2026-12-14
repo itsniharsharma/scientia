@@ -39,6 +39,16 @@ export interface TestDto {
   scheduledAt: string;
   status: TestStatus;
   questionCount: number;
+  /** Marking scheme: marks for a right answer, for a wrong one (≤ 0), partial marking. */
+  marksCorrect: number;
+  marksWrong: number;
+  multiPartial: boolean;
+  /**
+   * True once any student has started. From then on questions can't be
+   * added, removed or reordered and the schedule can't change; text and
+   * answer-key fixes are still allowed (and re-score everyone).
+   */
+  locked: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -22,7 +22,7 @@ function AttemptCard({ attempt }: { attempt: AttemptSummaryDto }) {
         ? 'text-green-700 dark:text-green-400'
         : 'text-red-600 dark:text-red-400';
 
-  const isReviewable = attempt.status === 'SUBMITTED';
+  const isReviewable = (attempt.status === 'SUBMITTED' || attempt.status === 'EXPIRED');
 
   return (
     <div
@@ -50,7 +50,7 @@ function AttemptCard({ attempt }: { attempt: AttemptSummaryDto }) {
           )}
         </div>
       </div>
-      {attempt.status === 'SUBMITTED' && (
+      {isReviewable && (
         <div className="mt-3 flex gap-4 border-t border-slate-50 pt-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
           <span className="text-green-600 font-medium dark:text-green-400">✓ {attempt.correctCount} correct</span>
           <span className="text-red-500 font-medium dark:text-red-400">✗ {attempt.wrongCount} wrong</span>

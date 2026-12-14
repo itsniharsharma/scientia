@@ -7,7 +7,7 @@ const selectedAnswerSchema = z.union([
   }),
   z.object({
     type: z.literal('integer'),
-    value: z.number().int().nullable(),
+    value: z.number().int().min(-1_000_000_000).max(1_000_000_000).nullable(),
   }),
 ]);
 
@@ -21,10 +21,18 @@ export const saveResponsesSchema = z.object({
       z.object({
         testQuestionId: z.string().uuid(),
         selectedAnswerJson: selectedAnswerSchema.nullable(),
+        markedForReview: z.boolean().optional(),
       }),
     )
-    .min(1),
+    .min(1)
+    .max(500),
 });
+
+// Teacher grants a student extra time (reopening a finished attempt if needed).
+export const extendAttemptSchema = z.object({
+  minutes: z.number().int().min(1, 'At least 1 minute').max(600, 'At most 600 minutes'),
+});
+export type ExtendAttemptInput = z.infer<typeof extendAttemptSchema>;
 
 export type StartAttemptInput = z.infer<typeof startAttemptSchema>;
 export type SaveResponsesInput = z.infer<typeof saveResponsesSchema>;

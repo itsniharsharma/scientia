@@ -1,46 +1,41 @@
-import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { listScheduledTests, startAttempt, getAttempt } from '../../lib/attempts.api';
+import { listScheduledTests, startAttempt, apiErrorCode, apiErrorDetails } from '../../lib/attempts.api';
+import { getApiErrorMessage } from '../../lib/api-error';
 import { ROUTES } from '../../routes';
 import { InstitutePrefix } from '../../components/InstitutePrefix';
 
 export function InstructionsPage() {
   const { testId } = useParams<{ testId: string }>();
   const navigate = useNavigate();
-  const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const now = useNow(1_000);
 
-  const { data: tests, isLoading } = useQuery({
+  const { data: tests, isLoading, refetch } = useQuery({
     queryKey: ['student-tests'],
     queryFn: listScheduledTests,
+    // Always fresh: a stale list could offer "Start" for a test already started.
+    refetchOnMount: 'always',
   });
 
   const test = tests?.find((t) => t.id === testId);
 
+  // Starting is safe to repeat: the server returns the attempt already open
+  // (double tap, lost reply, second device), so there is no dead end.
   const startMutation = useMutation({
-    mutationFn: async () => {
-      // If already in progress, resume by fetching the existing attempt
-      if (test?.attemptStatus === 'IN_PROGRESS' && test.attemptId) {
-        return getAttempt(test.attemptId);
-      }
-      return startAttempt(testId!);
-    },
-    onSuccess: (attempt) => {
-      navigate(ROUTES.STUDENT_EXAM(attempt.id));
-    },
+    mutationFn: () => startAttempt(testId!),
+    onSuccess: (attempt) => navigate(ROUTES.STUDENT_EXAM(attempt.id)),
     onError: (err: unknown) => {
-      const raw = (err as { response?: { data?: { error?: unknown } } })?.response?.data?.error;
-      setError(typeof raw === 'string' ? raw : 'Failed to start test. Please try again.');
-      setStarting(false);
+      const attemptId = apiErrorDetails(err)?.attemptId;
+      if (apiErrorCode(err) === 'ATTEMPT_CLOSED' && typeof attemptId === 'string') {
+        navigate(ROUTES.STUDENT_RESULT(attemptId));
+        return;
+      }
+      setError(getApiErrorMessage(err, 'Failed to start test. Please try again.'));
+      void refetch();
     },
   });
-
-  const handleStart = () => {
-    setStarting(true);
-    setError(null);
-    startMutation.mutate();
-  };
 
   if (isLoading) {
     return (
@@ -53,15 +48,18 @@ export function InstructionsPage() {
   if (!test) {
     return (
       <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
-        Test not found or not yet scheduled.
+        This test is not available — it may have ended, or it isn't scheduled for you.{' '}
+        <Link to={ROUTES.STUDENT_RECENT_TESTS} className="underline">
+          See your results
+        </Link>
       </div>
     );
   }
 
-  if (test.attemptStatus === 'SUBMITTED') {
+  if ((test.attemptStatus === 'SUBMITTED' || test.attemptStatus === 'EXPIRED') && test.attemptId) {
     return (
       <div className="mx-auto max-w-xl text-center py-20">
-        <p className="text-lg font-semibold text-slate-800 dark:text-slate-100">You have already submitted this test.</p>
+        <p className="text-lg font-semibold text-slate-800 dark:text-slate-100">You have already finished this test.</p>
         <button
           onClick={() => navigate(ROUTES.STUDENT_RESULT(test.attemptId!))}
           className="mt-4 rounded-xl bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-700"
@@ -73,6 +71,14 @@ export function InstructionsPage() {
   }
 
   const isResume = test.attemptStatus === 'IN_PROGRESS';
+  const startsAt = Date.parse(test.scheduledAt);
+  const endsAt = Date.parse(test.endsAt);
+  const notYet = !isResume && now < startsAt;
+  const minutesLeft = Math.max(0, Math.floor((endsAt - now) / 60_000));
+  const late = !notYet && minutesLeft < test.durationMinutes;
+  const timeOfDay = (ms: number) =>
+    new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  const wrongMark = test.marksWrong === 0 ? '0' : `−${Math.abs(test.marksWrong)}`;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -113,10 +119,15 @@ export function InstructionsPage() {
             Marking Scheme
           </h2>
           <div className="grid grid-cols-3 gap-3">
-            <MarkCard color="green" label="Correct Answer" value="+4" />
-            <MarkCard color="red" label="Wrong Answer" value="−1" />
+            <MarkCard color="green" label="Correct Answer" value={`+${test.marksCorrect}`} />
+            <MarkCard color="red" label="Wrong Answer" value={wrongMark} />
             <MarkCard color="slate" label="Unattempted" value="0" />
           </div>
+          {test.multiPartial && (
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              Multi-correct questions: picking some of the correct options (and no wrong one) earns +1 for each.
+            </p>
+          )}
         </div>
 
         {/* Rules */}
@@ -125,7 +136,7 @@ export function InstructionsPage() {
           <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
             <li className="flex gap-2">
               <span className="text-slate-400 shrink-0 dark:text-slate-500">•</span>
-              The timer starts as soon as you click Start and cannot be paused.
+              The test ends at {timeOfDay(endsAt)} for everyone, whenever you start. The timer cannot be paused.
             </li>
             <li className="flex gap-2">
               <span className="text-slate-400 shrink-0 dark:text-slate-500">•</span>
@@ -133,7 +144,8 @@ export function InstructionsPage() {
             </li>
             <li className="flex gap-2">
               <span className="text-slate-400 shrink-0 dark:text-slate-500">•</span>
-              If you refresh or lose connection, your progress is recovered on return.
+              If you lose connection, your answers are kept on this device and sent when you're back online.
+              If you refresh or reopen the test, you continue where you left off.
             </li>
             <li className="flex gap-2">
               <span className="text-slate-400 shrink-0 dark:text-slate-500">•</span>
@@ -145,29 +157,41 @@ export function InstructionsPage() {
             </li>
             <li className="flex gap-2 font-medium text-red-700 dark:text-red-400">
               <span className="shrink-0">⚑</span>
-              Stay on the exam screen until you submit. Switching tabs or apps, clicking
-              outside the exam window, closing the page or taking a screenshot is recorded
-              and shown to your teacher.
+              Stay on the exam screen until you submit. Leaving it for more than a few seconds
+              (switching tabs or apps, closing the page) or taking a screenshot is recorded and
+              shown to your teacher.
             </li>
           </ul>
         </div>
 
+        {late && !isResume && (
+          <div className="mb-4 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-900 dark:bg-yellow-950/30 dark:text-yellow-300">
+            This test started at {timeOfDay(startsAt)} and ends at {timeOfDay(endsAt)}. If you start now you will have
+            about <strong>{minutesLeft} min</strong>, not the full {test.durationMinutes}.
+          </div>
+        )}
+
         {error && (
-          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+          <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
             {error}
           </div>
         )}
 
         <button
-          onClick={handleStart}
-          disabled={starting}
+          onClick={() => {
+            setError(null);
+            startMutation.mutate();
+          }}
+          disabled={startMutation.isPending || notYet}
           className="w-full rounded-xl bg-brand-700 py-3 text-sm font-semibold text-white hover:bg-brand-800 transition-colors disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700"
         >
-          {starting
+          {startMutation.isPending
             ? 'Starting...'
-            : isResume
-              ? 'Resume Exam'
-              : 'Start Exam'}
+            : notYet
+              ? `Starts in ${countdown(startsAt - now)}`
+              : isResume
+                ? 'Resume Exam'
+                : 'Start Exam'}
         </button>
       </div>
     </div>
@@ -204,4 +228,23 @@ function MarkCard({
       <p className="mt-1 text-xs">{label}</p>
     </div>
   );
+}
+
+// Re-renders every `ms` so countdowns stay current.
+function useNow(ms: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+function countdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }

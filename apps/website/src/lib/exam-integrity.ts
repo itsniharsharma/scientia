@@ -26,6 +26,20 @@ export interface IntegrityEvent {
 export interface OpenEpisode {
   episodeId: string;
   reasons: AwayReason[];
+  /** When the student left (missing on episodes stored by older versions). */
+  startedAt?: number;
+  /** Whether this episode has been counted as an incident yet. */
+  counted?: boolean;
+}
+
+// A glance at a notification, the screen waking up, or a page reload is not
+// "leaving the exam". An absence only counts once it lasts this long — the
+// server applies the same thresholds to what the teacher sees.
+export const BRIEF_AWAY_MS = 5_000;
+export const RELOAD_GRACE_MS = 15_000;
+
+export function awayThresholdMs(reasons: readonly AwayReason[]): number {
+  return reasons.includes('PAGE_EXIT') ? RELOAD_GRACE_MS : BRIEF_AWAY_MS;
 }
 
 export interface StoredIntegrityState {
@@ -75,6 +89,8 @@ const SCREENSHOT_DEDUPE_MS = 1500;
 export interface EpisodeTracker {
   away(reason: AwayReason): void;
   back(): void;
+  /** Call about once a second: counts an absence once it has lasted long enough. */
+  tick(): void;
   screenshot(): void;
   isAway(): boolean;
 }
@@ -94,17 +110,30 @@ export function createEpisodeTracker({
   now?: () => number;
   makeId?: () => string;
 }): EpisodeTracker {
-  let open: OpenEpisode | null = initial;
+  // Episodes stored by older versions were counted when they began.
+  let open: OpenEpisode | null =
+    initial && initial.counted === undefined && initial.startedAt === undefined
+      ? { ...initial, counted: true }
+      : initial;
   let lastScreenshotAt = -Infinity;
 
   const record = (episodeId: string, type: IntegrityEventType) =>
     emit({ clientEventId: makeId(), episodeId, type, occurredAt: now() });
 
+  // Counts the open episode once it has lasted past its threshold.
+  const countIfLong = () => {
+    if (!open || open.counted) return;
+    const startedAt = open.startedAt ?? now();
+    if (now() - startedAt < awayThresholdMs(open.reasons)) return;
+    open = { ...open, counted: true };
+    onOpenChange(open);
+    onIncident();
+  };
+
   return {
     away(reason) {
       if (!open) {
-        open = { episodeId: makeId(), reasons: [] };
-        onIncident();
+        open = { episodeId: makeId(), reasons: [], startedAt: now(), counted: false };
       }
       if (open.reasons.includes(reason)) return;
       open = { ...open, reasons: [...open.reasons, reason] };
@@ -113,10 +142,12 @@ export function createEpisodeTracker({
     },
     back() {
       if (!open) return;
+      countIfLong();
       record(open.episodeId, 'RETURNED');
       open = null;
       onOpenChange(null);
     },
+    tick: countIfLong,
     screenshot() {
       const t = now();
       if (t - lastScreenshotAt < SCREENSHOT_DEDUPE_MS) return;

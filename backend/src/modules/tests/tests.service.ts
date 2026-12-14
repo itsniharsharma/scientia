@@ -4,7 +4,8 @@ import { getCached, invalidate, CACHE_KEYS, TTL } from '../../shared/cache';
 import { generateAndPersistTest } from './generation/generation.service';
 import { resolveTestStatus } from './tests.utils';
 import { summarizeIntegrity } from '../attempts/integrity.summary';
-import { expireOverdueAttempts } from '../attempts/attempts.service';
+import { expireOverdueAttempts, rescoreTest } from '../attempts/attempts.service';
+import { attemptDeadline } from '../attempts/attempt-window';
 import type {
   GenerateTestInput,
   UpdateTestInput,
@@ -26,7 +27,7 @@ import { Prisma } from '@prisma/client';
 
 type TestWithCount = Prisma.TestGetPayload<{
   include: {
-    _count: { select: { testQuestions: true } };
+    _count: { select: { testQuestions: true; attempts: true } };
     batch: { select: { name: true } };
   };
 }>;
@@ -36,7 +37,9 @@ type TestWithQuestions = Prisma.TestGetPayload<{
     testQuestions: { orderBy: { position: 'asc' } };
     batch: { select: { name: true } };
   };
-}>;
+}> & { _count?: { attempts: number } };
+
+const countInclude = { _count: { select: { testQuestions: true, attempts: true } } } as const;
 
 type TQ = Prisma.TestQuestionGetPayload<Record<string, never>>;
 
@@ -52,6 +55,10 @@ function toTestDto(t: TestWithCount): TestDto {
     scheduledAt: t.scheduledAt.toISOString(),
     status: resolveTestStatus(t) as TestDto['status'],
     questionCount: t._count.testQuestions,
+    marksCorrect: t.marksCorrect,
+    marksWrong: t.marksWrong,
+    multiPartial: t.multiPartial,
+    locked: t._count.attempts > 0,
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
   };
@@ -86,6 +93,10 @@ function toTestWithQuestionsDto(t: TestWithQuestions): TestWithQuestionsDto {
     scheduledAt: t.scheduledAt.toISOString(),
     status: resolveTestStatus(t) as TestWithQuestionsDto['status'],
     questionCount: t.testQuestions.length,
+    marksCorrect: t.marksCorrect,
+    marksWrong: t.marksWrong,
+    multiPartial: t.multiPartial,
+    locked: (t._count?.attempts ?? 0) > 0,
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
     questions: t.testQuestions.map(toTestQuestionDto),
@@ -99,6 +110,19 @@ async function requireTestOwner(testId: string, teacherId: string) {
   if (!test) throw new NotFoundError('Test not found');
   if (test.teacherId !== teacherId) throw new ForbiddenError('You do not own this test');
   return test;
+}
+
+// Once a student has started, the paper is frozen in shape: students hold
+// these exact questions on screen and their answers are tied to them.
+// Deleting one used to delete everyone's answers to it; adding one gave
+// students who had started a question they could never answer.
+const LOCKED_MESSAGE =
+  'Students have already started this test, so questions can no longer be added, removed or reordered. ' +
+  'You can still fix a question\'s text or its answer key — everyone is re-scored automatically.';
+
+async function requireNotStarted(testId: string): Promise<void> {
+  const started = await prisma.attempt.count({ where: { testId } });
+  if (started > 0) throw new UnprocessableError(LOCKED_MESSAGE, { code: 'TEST_LOCKED' });
 }
 
 // ─── Service Functions ────────────────────────────────────────────────────────
@@ -127,7 +151,7 @@ export async function listTests(teacherId: string): Promise<TestDto[]> {
       const tests = await prisma.test.findMany({
         where: { teacherId },
         include: {
-          _count: { select: { testQuestions: true } },
+          ...countInclude,
           batch: { select: { name: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -146,6 +170,7 @@ export async function getTest(
     include: {
       testQuestions: { orderBy: { position: 'asc' } },
       batch: { select: { name: true } },
+      _count: { select: { attempts: true } },
     },
   });
   if (!test) throw new NotFoundError('Test not found');
@@ -158,16 +183,41 @@ export async function updateTest(
   teacherId: string,
   data: UpdateTestInput,
 ): Promise<TestDto> {
-  await requireTestOwner(testId, teacherId);
+  const current = await requireTestOwner(testId, teacherId);
+
+  // Once students have started, the window and marking are fixed: moving the
+  // start could end the test instantly for everyone writing it, setting it
+  // back to DRAFT would hide it mid-exam, and a new scheme would change
+  // scores under them. Renaming is always fine.
+  const changesRules =
+    (data.scheduledAt !== undefined && new Date(data.scheduledAt).getTime() !== current.scheduledAt.getTime()) ||
+    (data.status !== undefined && data.status !== current.status) ||
+    (data.marksCorrect !== undefined && data.marksCorrect !== current.marksCorrect) ||
+    (data.marksWrong !== undefined && data.marksWrong !== current.marksWrong) ||
+    (data.multiPartial !== undefined && data.multiPartial !== current.multiPartial);
+  if (changesRules) {
+    const started = await prisma.attempt.count({ where: { testId } });
+    if (started > 0) {
+      throw new UnprocessableError(
+        'Students have already started this test, so its schedule, status and marking can no longer change. ' +
+          'To give a student more time, use "Extra time" in the test\'s results.',
+        { code: 'TEST_LOCKED' },
+      );
+    }
+  }
+
   const updated = await prisma.test.update({
     where: { id: testId },
     data: {
       ...(data.name !== undefined && { name: data.name }),
       ...(data.scheduledAt !== undefined && { scheduledAt: new Date(data.scheduledAt) }),
       ...(data.status !== undefined && { status: data.status }),
+      ...(data.marksCorrect !== undefined && { marksCorrect: data.marksCorrect }),
+      ...(data.marksWrong !== undefined && { marksWrong: data.marksWrong }),
+      ...(data.multiPartial !== undefined && { multiPartial: data.multiPartial }),
     },
     include: {
-      _count: { select: { testQuestions: true } },
+      ...countInclude,
       batch: { select: { name: true } },
     },
   });
@@ -180,6 +230,7 @@ export async function deleteTest(testId: string, teacherId: string): Promise<voi
   if (test.status !== 'DRAFT') {
     throw new UnprocessableError('Only DRAFT tests can be deleted');
   }
+  await requireNotStarted(testId);
   await prisma.test.delete({ where: { id: testId } });
   await invalidate(
     CACHE_KEYS.teacherTests(teacherId),
@@ -199,6 +250,36 @@ export async function updateTestQuestion(
   });
   if (!tq) throw new NotFoundError('Test question not found');
 
+  const started = (await prisma.attempt.count({ where: { testId } })) > 0;
+  if (started && data.position !== undefined && data.position !== tq.position) {
+    throw new UnprocessableError(LOCKED_MESSAGE, { code: 'TEST_LOCKED' });
+  }
+
+  // The answer key that scoring uses (correctAnswerJson) must follow the
+  // options' isCorrect flags. It used to stay as it was, so "fixing" a
+  // wrong answer in the options changed nothing for anyone's score.
+  const oldKey = tq.correctAnswerJson as unknown as CorrectAnswerSnapshot;
+  let newKey: CorrectAnswerSnapshot | null = null;
+
+  if (data.optionsJson !== undefined && tq.questionType !== 'INTEGER') {
+    if (started) {
+      // Students' answers point at these option ids: the set must not change.
+      const before = new Set((tq.optionsJson as unknown as TestOptionSnapshot[]).map((o) => o.id));
+      const after = data.optionsJson.map((o) => o.id);
+      if (after.length !== before.size || after.some((id) => !before.has(id))) {
+        throw new UnprocessableError(
+          'Students have already answered this question, so options can be edited or re-marked but not added or removed.',
+          { code: 'TEST_LOCKED' },
+        );
+      }
+    }
+    newKey = { type: 'choice', optionIds: data.optionsJson.filter((o) => o.isCorrect).map((o) => o.id) };
+  }
+  if (data.integerAnswer !== undefined && tq.questionType === 'INTEGER') {
+    newKey = { type: 'integer', value: data.integerAnswer };
+  }
+  const keyChanged = newKey !== null && !sameAnswerKey(oldKey, newKey);
+
   const updated = await prisma.testQuestion.update({
     where: { id: questionId },
     data: {
@@ -206,9 +287,21 @@ export async function updateTestQuestion(
       ...(data.questionImageUrl !== undefined && { questionImageUrl: data.questionImageUrl }),
       ...(data.optionsJson !== undefined && { optionsJson: data.optionsJson }),
       ...(data.position !== undefined && { position: data.position }),
+      ...(newKey !== null && { correctAnswerJson: newKey as unknown as Prisma.InputJsonValue }),
     },
   });
+
+  // Corrected key after students have finished: re-score them all now.
+  if (keyChanged && started) await rescoreTest(testId);
   return toTestQuestionDto(updated);
+}
+
+function sameAnswerKey(a: CorrectAnswerSnapshot, b: CorrectAnswerSnapshot): boolean {
+  if (a.type !== b.type) return false;
+  if (a.type === 'integer' && b.type === 'integer') return a.value === b.value;
+  const x = [...(a as { optionIds: string[] }).optionIds].sort();
+  const y = [...(b as { optionIds: string[] }).optionIds].sort();
+  return x.length === y.length && x.every((id, i) => id === y[i]);
 }
 
 export async function deleteTestQuestion(
@@ -220,6 +313,8 @@ export async function deleteTestQuestion(
     where: { id: questionId, testId, test: { teacherId } },
   });
   if (!tq) throw new NotFoundError('Test question not found');
+  // Deleting a question would delete every student's answer to it.
+  await requireNotStarted(testId);
   await prisma.testQuestion.delete({ where: { id: questionId } });
   // Deleting a question changes the test's questionCount shown in the
   // teacher's cached test list — must invalidate or it stays stale for TTL.
@@ -232,6 +327,7 @@ export async function addReplacementQuestion(
   data: AddReplacementQuestionInput,
 ): Promise<TestQuestionDto> {
   await requireTestOwner(testId, teacherId);
+  await requireNotStarted(testId);
 
   const question = await prisma.question.findUnique({
     where: { id: data.originalQuestionId },
@@ -283,6 +379,7 @@ export async function reorderTestQuestions(
   const test = await prisma.test.findUnique({ where: { id: testId }, select: { teacherId: true } });
   if (!test) throw new NotFoundError('Test not found');
   if (test.teacherId !== teacherId) throw new ForbiddenError('You do not own this test');
+  await requireNotStarted(testId);
 
   await prisma.$transaction(
     data.order.map(({ id, position }) =>
@@ -304,6 +401,8 @@ export async function createTestQuestion(
   ]);
   if (!test) throw new NotFoundError('Test not found');
   if (test.teacherId !== teacherId) throw new ForbiddenError('You do not own this test');
+  // Students who already started have no answer slot for a new question.
+  await requireNotStarted(testId);
 
   const nextPosition = (agg._max.position ?? 0) + 1;
 
@@ -407,7 +506,7 @@ export async function getTestAnalytics(testId: string, teacherId: string) {
   // Prevents any cross-teacher data leakage via shared cache key.
   const test = await prisma.test.findUnique({
     where: { id: testId },
-    select: { id: true, name: true, teacherId: true },
+    select: { id: true, name: true, teacherId: true, scheduledAt: true, durationMinutes: true },
   });
   if (!test) throw new NotFoundError('Test not found');
   if (test.teacherId !== teacherId) throw new ForbiddenError('You do not own this test');
@@ -432,8 +531,11 @@ export async function getTestAnalytics(testId: string, teacherId: string) {
       });
 
       const students = attempts.map((a) => ({
+        attemptId: a.id,
         username: a.student.username,
         score: a.score ?? 0,
+        status: a.status,
+        submittedAt: a.submittedAt?.toISOString() ?? null,
         integrity: summarizeIntegrity(a.integrityEvents),
       }));
 
@@ -453,9 +555,29 @@ export async function getTestAnalytics(testId: string, teacherId: string) {
     },
   );
 
+  // Who is writing right now (never cached): the teacher can give any of
+  // them extra time, e.g. after a power cut.
+  const open = await prisma.attempt.findMany({
+    where: { testId, status: 'IN_PROGRESS' },
+    select: {
+      id: true,
+      startedAt: true,
+      deadlineOverride: true,
+      student: { select: { username: true } },
+    },
+    orderBy: { startedAt: 'asc' },
+  });
+  const inProgress = open.map((a) => ({
+    attemptId: a.id,
+    username: a.student.username,
+    startedAt: a.startedAt.toISOString(),
+    deadline: attemptDeadline(a, test).toISOString(),
+  }));
+
   return {
     test: { id: test.id, name: test.name }, // always fresh from ownership check
     ...aggregation,
+    inProgress,
   };
 }
 

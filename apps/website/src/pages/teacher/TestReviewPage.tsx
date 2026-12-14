@@ -10,9 +10,16 @@ import {
   addReplacementQuestion,
 } from '../../lib/tests.api';
 import { ROUTES } from '../../routes';
+import { getApiErrorMessage } from '../../lib/api-error';
 import type { TestQuestionDto, TestOptionSnapshot, ReplacementPoolQuestion } from '../../types/test';
 import { QuestionEditor } from '../../components/QuestionEditor';
 import { QuestionContent } from '../../components/QuestionContent';
+
+type QuestionEdit = {
+  questionText?: string;
+  optionsJson?: TestOptionSnapshot[];
+  integerAnswer?: number | null;
+};
 
 // ─── Question edit card ───────────────────────────────────────────────────────
 
@@ -24,28 +31,45 @@ function QuestionCard({
   onMoveDown,
   onSave,
   onDelete,
+  locked,
 }: {
+  locked: boolean;
   question: TestQuestionDto;
   index: number;
   totalCount: number;
   onMoveUp: () => void;
   onMoveDown: () => void;
-  onSave: (data: { questionText?: string; optionsJson?: TestOptionSnapshot[] }) => void;
+  onSave: (data: QuestionEdit) => Promise<unknown>;
   onDelete: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [editText, setEditText] = useState(question.questionText ?? '');
   const [editOptions, setEditOptions] = useState<TestOptionSnapshot[]>(question.optionsJson);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const isInteger = question.questionType === 'INTEGER';
+  const [editInteger, setEditInteger] = useState(
+    question.correctAnswerJson?.type === 'integer' && question.correctAnswerJson.value !== null
+      ? String(question.correctAnswerJson.value)
+      : '',
+  );
+  const integerValid = /^-?\d+$/.test(editInteger.trim());
 
   const handleSave = async () => {
     setSaving(true);
-    await onSave({
-      questionText: editText || undefined,
-      optionsJson: editOptions.length ? editOptions : undefined,
-    });
-    setSaving(false);
-    setExpanded(false);
+    setSaveError(null);
+    try {
+      await onSave({
+        questionText: editText || undefined,
+        optionsJson: editOptions.length ? editOptions : undefined,
+        ...(isInteger && integerValid ? { integerAnswer: Number(editInteger.trim()) } : {}),
+      });
+      setExpanded(false);
+    } catch (err) {
+      setSaveError(getApiErrorMessage(err, 'Could not save. Please try again.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const setOptionText = (optId: string, text: string) => {
@@ -71,7 +95,7 @@ function QuestionCard({
         <div className="flex shrink-0 flex-col gap-0.5">
           <button
             onClick={onMoveUp}
-            disabled={index === 0}
+            disabled={locked || index === 0}
             className="flex h-6 w-6 items-center justify-center rounded text-slate-300 hover:text-slate-600 disabled:opacity-30 dark:text-slate-600 dark:hover:text-slate-300"
             title="Move up"
           >
@@ -79,7 +103,7 @@ function QuestionCard({
           </button>
           <button
             onClick={onMoveDown}
-            disabled={index === totalCount - 1}
+            disabled={locked || index === totalCount - 1}
             className="flex h-6 w-6 items-center justify-center rounded text-slate-300 hover:text-slate-600 disabled:opacity-30 dark:text-slate-600 dark:hover:text-slate-300"
             title="Move down"
           >
@@ -114,6 +138,7 @@ function QuestionCard({
           </button>
           <button
             onClick={onDelete}
+            hidden={locked}
             className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-50 transition-colors dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
           >
             Remove
@@ -187,6 +212,35 @@ function QuestionCard({
               </div>
             )}
 
+            {isInteger && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide dark:text-slate-400">
+                  Correct answer (whole number)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={editInteger}
+                  onChange={(e) => setEditInteger(e.target.value)}
+                  className="w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+                {editInteger.trim() !== '' && !integerValid && (
+                  <p className="mt-1 text-xs text-red-600 dark:text-red-400">Enter a whole number, e.g. 42 or -3.</p>
+                )}
+              </div>
+            )}
+
+            {locked && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Students have started this test. You can fix wording and the correct answer; all scores are
+                recalculated automatically when the answer changes.
+              </p>
+            )}
+
+            {saveError && (
+              <p role="alert" className="text-sm text-red-600 dark:text-red-400">{saveError}</p>
+            )}
+
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setExpanded(false)}
@@ -196,7 +250,7 @@ function QuestionCard({
               </button>
               <button
                 onClick={handleSave}
-                disabled={saving}
+                disabled={saving || (isInteger && editInteger.trim() !== '' && !integerValid)}
                 className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50 dark:bg-brand-600 dark:hover:bg-brand-700"
               >
                 {saving ? 'Saving...' : 'Save Changes'}
@@ -358,20 +412,28 @@ export function TestReviewPage() {
       data,
     }: {
       questionId: string;
-      data: { questionText?: string; optionsJson?: TestOptionSnapshot[] };
+      data: QuestionEdit;
     }) => updateTestQuestion(testId!, questionId, data),
     onSuccess: refresh,
   });
 
+  const [actionError, setActionError] = useState<string | null>(null);
+  const showError = (err: unknown) => {
+    setActionError(getApiErrorMessage(err, 'That change could not be made.'));
+    void refresh();
+  };
+
   const deleteMutation = useMutation({
     mutationFn: (questionId: string) => deleteTestQuestion(testId!, questionId),
     onSuccess: refresh,
+    onError: showError,
   });
 
   const reorderMutation = useMutation({
     mutationFn: (order: { id: string; position: number }[]) =>
       reorderTestQuestions(testId!, order),
     onSuccess: refresh,
+    onError: showError,
   });
 
   const handleMoveUp = (questions: TestQuestionDto[], index: number) => {
@@ -428,7 +490,7 @@ export function TestReviewPage() {
             {sortedQuestions.length} questions &middot; edits only affect this test, not the question bank.
           </p>
         </div>
-        <div className="flex gap-2 shrink-0 flex-wrap">
+        <div className="flex gap-2 shrink-0 flex-wrap" hidden={test.locked}>
           <button
             onClick={() => setShowCreate(true)}
             className="rounded-xl bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 transition-colors dark:bg-brand-600 dark:hover:bg-brand-700"
@@ -444,6 +506,18 @@ export function TestReviewPage() {
         </div>
       </div>
 
+      {test.locked && (
+        <div className="mb-4 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-900 dark:bg-yellow-950/30 dark:text-yellow-300">
+          Students have started this test, so questions can't be added, removed or reordered (their answers
+          would be lost). You can still correct wording and answer keys.
+        </div>
+      )}
+      {actionError && (
+        <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+          {actionError}
+        </div>
+      )}
+
       {/* Question list */}
       <div className="flex flex-col gap-3">
         {sortedQuestions.map((q, i) => (
@@ -452,6 +526,7 @@ export function TestReviewPage() {
             question={q}
             index={i}
             totalCount={sortedQuestions.length}
+            locked={test.locked}
             onMoveUp={() => handleMoveUp(sortedQuestions, i)}
             onMoveDown={() => handleMoveDown(sortedQuestions, i)}
             onSave={(data) => updateMutation.mutateAsync({ questionId: q.id, data })}

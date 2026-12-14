@@ -1,4 +1,6 @@
 import { prisma } from '../../lib/prisma';
+import { expireStudentOverdueAttempts } from '../attempts/attempts.service';
+import { attemptDeadline } from '../attempts/attempt-window';
 import { NotFoundError, ForbiddenError } from '../../shared/errors';
 import {
   visibleBatchWhere,
@@ -69,12 +71,17 @@ export async function getStudentProfile(studentId: string) {
 }
 
 export async function listStudentAttempts(studentId: string) {
+  // An attempt whose time ran out while the student was away is closed and
+  // scored here, so it shows up as a result instead of vanishing.
+  await expireStudentOverdueAttempts(studentId);
   const attempts = await prisma.attempt.findMany({
     where: { ...visibleAttemptWhere(studentId), status: { in: ['SUBMITTED', 'EXPIRED'] } },
     include: {
       test: {
         select: {
           name: true,
+          scheduledAt: true,
+          durationMinutes: true,
           _count: { select: { testQuestions: true } },
           batch: { select: { organisation: instituteRefSelect } },
         },
@@ -94,6 +101,7 @@ export async function listStudentAttempts(studentId: string) {
     correctCount: a.correctCount,
     wrongCount: a.wrongCount,
     unattemptedCount: a.unattemptedCount,
+    deadline: attemptDeadline(a, a.test).toISOString(),
     testName: a.test.name,
     questionCount: a.test._count.testQuestions,
     institute: toInstituteRef(a.test.batch?.organisation),

@@ -82,11 +82,51 @@ test('coming back when not away records nothing', () => {
 test('each separate departure is its own incident', () => {
   const h = harness();
   h.tracker.away('FOCUS_LOST');
+  h.advance(6_000);
   h.tracker.back();
   h.tracker.away('FOCUS_LOST');
+  h.advance(6_000);
   h.tracker.back();
   assert.equal(h.incidents(), 2);
   assert.notEqual(h.events[0].episodeId, h.events[2].episodeId);
+});
+
+test('a glance away (notification, screen wake) under 5 s is not an incident', () => {
+  const h = harness();
+  h.tracker.away('TAB_HIDDEN');
+  h.advance(2_000);
+  h.tracker.back();
+  assert.equal(h.incidents(), 0);
+  // Still recorded as signals, so nothing is hidden from the server.
+  assert.deepEqual(h.events.map((e) => e.type), ['TAB_HIDDEN', 'RETURNED']);
+});
+
+test('an absence is counted while still away, once it passes 5 s', () => {
+  const h = harness();
+  h.tracker.away('FOCUS_LOST');
+  h.advance(4_000);
+  h.tracker.tick();
+  assert.equal(h.incidents(), 0);
+  h.advance(2_000);
+  h.tracker.tick();
+  h.tracker.tick();
+  assert.equal(h.incidents(), 1);
+  h.tracker.back();
+  assert.equal(h.incidents(), 1);
+});
+
+test('a quick page reload is not an incident; a long page exit is', () => {
+  const quick = harness();
+  quick.tracker.away('PAGE_EXIT');
+  quick.advance(10_000);
+  quick.tracker.back();
+  assert.equal(quick.incidents(), 0);
+
+  const long = harness();
+  long.tracker.away('PAGE_EXIT');
+  long.advance(20_000);
+  long.tracker.back();
+  assert.equal(long.incidents(), 1);
 });
 
 test('an episode left open by a reload is closed when the student is back', () => {

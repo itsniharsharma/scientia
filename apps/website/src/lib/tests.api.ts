@@ -73,7 +73,14 @@ export async function getTest(testId: string): Promise<TestWithQuestionsDto> {
 
 export async function updateTest(
   testId: string,
-  data: { name?: string; scheduledAt?: string; status?: 'DRAFT' | 'SCHEDULED' | 'COMPLETED' },
+  data: {
+    name?: string;
+    scheduledAt?: string;
+    status?: 'DRAFT' | 'SCHEDULED' | 'COMPLETED';
+    marksCorrect?: number;
+    marksWrong?: number;
+    multiPartial?: boolean;
+  },
 ): Promise<TestDto> {
   const res = await api.patch<TestDto>(`/tests/${testId}`, data);
   return res.data;
@@ -88,7 +95,13 @@ export async function deleteTest(testId: string): Promise<void> {
 export async function updateTestQuestion(
   testId: string,
   questionId: string,
-  data: { questionText?: string; questionImageUrl?: string | null; optionsJson?: TestOptionSnapshot[]; position?: number },
+  data: {
+    questionText?: string;
+    questionImageUrl?: string | null;
+    optionsJson?: TestOptionSnapshot[];
+    integerAnswer?: number | null;
+    position?: number;
+  },
 ): Promise<TestQuestionDto> {
   const res = await api.patch<TestQuestionDto>(`/tests/${testId}/questions/${questionId}`, data);
   return res.data;
@@ -116,6 +129,11 @@ export async function reorderTestQuestions(
 export async function getReplacementPool(testId: string): Promise<ReplacementPoolQuestion[]> {
   const res = await api.get<ReplacementPoolQuestion[]>(`/tests/${testId}/replacement-pool`);
   return res.data;
+}
+
+/** Give one student extra time; reopens a finished attempt (its score is cleared until it closes again). */
+export async function extendAttempt(testId: string, attemptId: string, minutes: number): Promise<void> {
+  await api.post(`/tests/${testId}/attempts/${attemptId}/extend`, { minutes });
 }
 
 export async function getTestAnalytics(testId: string): Promise<TestAnalyticsDto> {

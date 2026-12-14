@@ -10,6 +10,10 @@ export function ResultPage() {
     queryKey: ['attempt', attemptId],
     queryFn: () => getAttempt(attemptId!),
     enabled: !!attemptId,
+    // Right after time-up the server may still be closing the attempt:
+    // keep asking until the result is in.
+    refetchInterval: (q) =>
+      q.state.data?.status === 'IN_PROGRESS' && Date.parse(q.state.data.deadline) <= Date.now() ? 5_000 : false,
   });
 
   if (isLoading) {
@@ -24,6 +28,17 @@ export function ResultPage() {
     return (
       <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
         Could not load result. Please try again.
+      </div>
+    );
+  }
+
+  if (attempt.status === 'IN_PROGRESS' && Date.parse(attempt.deadline) <= Date.now()) {
+    return (
+      <div className="mx-auto max-w-lg text-center py-20">
+        <p className="text-slate-600 font-medium dark:text-slate-300">Time is up. Finalising your result…</p>
+        <p className="mt-2 text-sm text-slate-400 dark:text-slate-500">
+          Your saved answers are being marked. This page updates by itself.
+        </p>
       </div>
     );
   }
@@ -47,7 +62,11 @@ export function ResultPage() {
   const wrong = attempt.wrongCount ?? 0;
   const unattempted = attempt.unattemptedCount ?? 0;
   const score = attempt.score ?? 0;
-  const maxScore = total * 4;
+  const maxScore = attempt.test.maxScore ?? total * 4;
+  const correctPoints = correct * (attempt.test.marksCorrect ?? 4);
+  const otherPoints = score - correctPoints; // wrong answers, plus partial credit if any
+  const reviewAt = attempt.reviewAvailableAt ? Date.parse(attempt.reviewAvailableAt) : 0;
+  const reviewOpen = Date.now() >= reviewAt;
   const percentage = maxScore > 0 ? Math.max(0, Math.round((score / maxScore) * 100)) : 0;
 
   const scoreColor =
@@ -69,7 +88,7 @@ export function ResultPage() {
       {/* Result card */}
       <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm text-center mb-6 dark:border-slate-800 dark:bg-slate-800/60">
         <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-950/40 dark:text-green-400">
-          Submitted Successfully
+          {attempt.status === 'EXPIRED' ? 'Submitted automatically when time ran out' : 'Submitted Successfully'}
         </div>
         <h1 className="mt-3 text-2xl font-bold text-slate-900 dark:text-white">{attempt.test.name}</h1>
         <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
@@ -108,14 +127,14 @@ export function ResultPage() {
           <BreakdownCard
             label="Correct"
             value={correct}
-            points={`+${correct * 4}`}
+            points={`+${correctPoints}`}
             color="text-green-600 dark:text-green-400"
             bg="bg-green-50 dark:bg-green-950/30"
           />
           <BreakdownCard
             label="Wrong"
             value={wrong}
-            points={`${-wrong}`}
+            points={otherPoints > 0 ? `+${otherPoints}` : `${otherPoints}`}
             color="text-red-600 dark:text-red-400"
             bg="bg-red-50 dark:bg-red-950/30"
           />
@@ -150,6 +169,24 @@ export function ResultPage() {
             })}
           />
         </dl>
+      </div>
+
+      {/* Answers */}
+      <div className="mb-6">
+        {reviewOpen ? (
+          <Link
+            to={ROUTES.STUDENT_REVIEW(attemptId!)}
+            className="block w-full rounded-xl border border-brand-200 bg-brand-50 py-2.5 text-center text-sm font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-800 dark:bg-brand-950/30 dark:text-brand-300"
+          >
+            See answers and solutions
+          </Link>
+        ) : (
+          <p className="rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
+            Answers open at{' '}
+            {new Date(reviewAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}, after
+            everyone has finished.
+          </p>
+        )}
       </div>
 
       {/* Actions */}

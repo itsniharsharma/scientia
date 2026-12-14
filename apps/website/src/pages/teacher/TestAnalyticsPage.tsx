@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import {
   ResponsiveContainer,
@@ -11,7 +12,8 @@ import {
   LabelList,
   Cell,
 } from 'recharts';
-import { getTestAnalytics } from '../../lib/tests.api';
+import { extendAttempt, getTestAnalytics } from '../../lib/tests.api';
+import { getApiErrorMessage } from '../../lib/api-error';
 import { ROUTES } from '../../routes';
 import { useThemeStore } from '../../store/theme.store';
 import type {
@@ -121,6 +123,95 @@ function StatCard({
   );
 }
 
+// ─── Extra time ───────────────────────────────────────────────────────────────
+
+const timeOfDay = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+interface ExtraTimeRow {
+  attemptId: string;
+  username: string;
+  note: string;
+  finished: boolean;
+}
+
+function ExtraTimePanel({ testId, rows }: { testId: string; rows: ExtraTimeRow[] }) {
+  const queryClient = useQueryClient();
+  const [minutes, setMinutes] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: ({ attemptId, mins }: { attemptId: string; mins: number; username: string; finished: boolean }) =>
+      extendAttempt(testId, attemptId, mins),
+    onSuccess: (_d, v) => {
+      setMessage({
+        ok: true,
+        text: v.finished
+          ? `${v.username} can continue for ${v.mins} more min. Their score will update when they finish.`
+          : `${v.username} now has ${v.mins} more min.`,
+      });
+      void queryClient.invalidateQueries({ queryKey: ['test-analytics', testId] });
+    },
+    onError: (err) => setMessage({ ok: false, text: getApiErrorMessage(err, 'Could not give extra time.') }),
+  });
+
+  if (rows.length === 0) return null;
+
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
+      <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Extra time</h2>
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        For a student who lost time (power cut, network). Giving time to a finished student reopens their test.
+      </p>
+      {message && (
+        <p
+          role="status"
+          className={`mt-3 text-sm ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+        >
+          {message.text}
+        </p>
+      )}
+      <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+        {rows.map((r) => {
+          const value = minutes[r.attemptId] ?? '10';
+          const mins = Number(value);
+          const valid = Number.isInteger(mins) && mins >= 1 && mins <= 600;
+          return (
+            <li key={r.attemptId} className="flex flex-wrap items-center gap-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{r.username}</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500">{r.note}</p>
+              </div>
+              <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label={`Extra minutes for ${r.username}`}
+                  value={value}
+                  onChange={(e) => setMinutes((m) => ({ ...m, [r.attemptId]: e.target.value.trim() }))}
+                  className="w-14 rounded-lg border border-slate-200 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                min
+              </label>
+              <button
+                disabled={!valid || mutation.isPending}
+                onClick={() => {
+                  if (r.finished && !window.confirm(`Reopen ${r.username}'s test for ${mins} min? Their score is cleared until they finish again.`)) return;
+                  setMessage(null);
+                  mutation.mutate({ attemptId: r.attemptId, mins, username: r.username, finished: r.finished });
+                }}
+                className="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50 dark:bg-brand-600"
+              >
+                {r.finished ? 'Reopen' : 'Add time'}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 export function TestAnalyticsPage() {
@@ -162,6 +253,25 @@ export function TestAnalyticsPage() {
   const hasSubmissions = students.length > 0;
   const flaggedStudents = students.filter((s) => s.integrity.flagged);
   const flaggedNames = new Set(flaggedStudents.map((s) => s.username));
+  const inProgress = data.inProgress ?? [];
+  const extraTimeRows: ExtraTimeRow[] = [
+    ...inProgress.map((a) => ({
+      attemptId: a.attemptId,
+      username: a.username,
+      note: `Writing now · ends ${timeOfDay(a.deadline)}`,
+      finished: false,
+    })),
+    ...students.flatMap((s) =>
+      s.attemptId
+        ? [{
+            attemptId: s.attemptId,
+            username: s.username,
+            note: `${s.status === 'EXPIRED' ? 'Ran out of time' : 'Submitted'}${s.submittedAt ? ` at ${timeOfDay(s.submittedAt)}` : ''} · score ${s.score}`,
+            finished: true,
+          }]
+        : [],
+    ),
+  ];
 
   // recharts renders via inline SVG attributes, not Tailwind classes — these
   // need to switch by hand based on the current theme.
@@ -182,6 +292,7 @@ export function TestAnalyticsPage() {
             {hasSubmissions
               ? `${students.length} submission${students.length === 1 ? '' : 's'}`
               : 'No submissions yet'}
+            {inProgress.length > 0 && ` · ${inProgress.length} writing now`}
             {flaggedStudents.length > 0 && (
               <span className="text-red-600 dark:text-red-400">
                 {' · '}
@@ -270,6 +381,7 @@ export function TestAnalyticsPage() {
         )}
       </div>
 
+      <ExtraTimePanel testId={test.id} rows={extraTimeRows} />
     </div>
   );
 }

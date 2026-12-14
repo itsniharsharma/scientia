@@ -196,6 +196,7 @@ function startIntegrityMonitor(
   // fire blur, and a return can happen without a focus event.
   let hadFocus = document.hasFocus();
   const poll = setInterval(() => {
+    tracker.tick();
     const hasFocus = document.hasFocus();
     if (!visible()) leave('TAB_HIDDEN');
     else if (hadFocus && !hasFocus) {

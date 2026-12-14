@@ -18,7 +18,11 @@ export function errorHandler(
       const detail = err.cause !== undefined ? String(err.cause) : err.message;
       logger.error(detail, { path: req.path, method: req.method, status: err.statusCode });
     }
-    res.status(err.statusCode).json({ error: err.message });
+    res.status(err.statusCode).json({
+      error: err.message,
+      ...(err.code && { code: err.code }),
+      ...(err.details && { details: err.details }),
+    });
     return;
   }
   if (

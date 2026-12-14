@@ -36,14 +36,26 @@ describe('summarizeIntegrity', () => {
     const s = summarizeIntegrity([
       { episodeId: 's1', type: 'SCREENSHOT_KEY', occurredAt: at(300) },
       { episodeId: 'e2', type: 'FOCUS_LOST', occurredAt: at(120) },
-      { episodeId: 'e2', type: 'RETURNED', occurredAt: at(123) },
+      { episodeId: 'e2', type: 'RETURNED', occurredAt: at(128) },
       { episodeId: 'e3', type: 'TAB_HIDDEN', occurredAt: at(200) },
       { episodeId: 'e3', type: 'PAGE_EXIT', occurredAt: at(201) },
       { episodeId: 'e3', type: 'RETURNED', occurredAt: at(260) },
     ]);
     expect([s.focusLosses, s.pageExits, s.tabSwitches, s.screenshotAttempts]).toEqual([1, 1, 0, 1]);
     expect(s.incidents.map((i) => i.type)).toEqual(['FOCUS_LOST', 'PAGE_EXIT', 'SCREENSHOT_KEY']);
-    expect(s.timeAwaySeconds).toBe(3 + 60);
+    expect(s.timeAwaySeconds).toBe(8 + 60);
+  });
+
+  it('ignores a glance under 5s, and a reload under 15s', () => {
+    const s = summarizeIntegrity([
+      { episodeId: 'g', type: 'FOCUS_LOST', occurredAt: at(10) },
+      { episodeId: 'g', type: 'RETURNED', occurredAt: at(13) },
+      { episodeId: 'r', type: 'TAB_HIDDEN', occurredAt: at(40) },
+      { episodeId: 'r', type: 'PAGE_EXIT', occurredAt: at(40) },
+      { episodeId: 'r', type: 'RETURNED', occurredAt: at(50) },
+    ]);
+    expect(s.flagged).toBe(false);
+    expect(s.incidents).toEqual([]);
   });
 
   it('flags an episode the student never came back from, with unknown duration', () => {

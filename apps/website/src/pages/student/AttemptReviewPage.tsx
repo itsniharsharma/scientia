@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
-import { getAttemptReview } from '../../lib/attempts.api';
+import { getAttemptReview, apiErrorCode, apiErrorDetails } from '../../lib/attempts.api';
 import { ROUTES } from '../../routes';
 import type { ReviewQuestion, ReviewOption } from '../../types/attempt';
 import { QuestionContent } from '../../components/QuestionContent';
@@ -8,18 +8,26 @@ import { OptionContent } from '../../components/OptionContent';
 
 // ─── Status badge ─────────────────────────────────────────────────────────────
 
-function StatusBadge({ status }: { status: 'correct' | 'wrong' | 'skipped' }) {
+function StatusBadge({ status, points }: { status: ReviewQuestion['status']; points: number }) {
+  const pts = points > 0 ? `+${points}` : points < 0 ? `−${Math.abs(points)}` : '0';
   if (status === 'correct') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-950/40 dark:text-green-400">
-        ✓ Correct
+        ✓ Correct · {pts}
+      </span>
+    );
+  }
+  if (status === 'partial') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-yellow-50 px-2.5 py-0.5 text-xs font-semibold text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-400">
+        ◐ Partly correct · {pts}
       </span>
     );
   }
   if (status === 'wrong') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400">
-        ✗ Wrong
+        ✗ Wrong · {pts}
       </span>
     );
   }
@@ -162,7 +170,9 @@ function QuestionCard({ question, number }: { question: ReviewQuestion; number: 
           ? 'border-green-100 dark:border-green-900'
           : question.status === 'wrong'
             ? 'border-red-100 dark:border-red-900'
-            : 'border-slate-100 dark:border-slate-800',
+            : question.status === 'partial'
+              ? 'border-yellow-100 dark:border-yellow-900'
+              : 'border-slate-100 dark:border-slate-800',
       ].join(' ')}
     >
       {/* Card header */}
@@ -175,7 +185,7 @@ function QuestionCard({ question, number }: { question: ReviewQuestion; number: 
             {question.questionType.toLowerCase().replace('_', ' ')}
           </span>
         </div>
-        <StatusBadge status={question.status} />
+        <StatusBadge status={question.status} points={question.points} />
       </div>
 
       <QuestionContent
@@ -258,6 +268,7 @@ export function AttemptReviewPage() {
     queryKey: ['attempt-review', attemptId],
     queryFn: () => getAttemptReview(attemptId!),
     enabled: !!attemptId,
+    retry: (count, err) => apiErrorCode(err) !== 'REVIEW_LOCKED' && count < 2,
   });
 
   if (isLoading) {
@@ -269,6 +280,25 @@ export function AttemptReviewPage() {
   }
 
   if (error) {
+    if (apiErrorCode(error) === 'REVIEW_LOCKED') {
+      const at = apiErrorDetails(error)?.availableAt;
+      return (
+        <div className="mx-auto max-w-xl rounded-2xl border border-slate-100 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
+          <p className="text-lg font-semibold text-slate-800 dark:text-slate-100">Answers are not open yet</p>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            Other students are still writing this test.
+            {typeof at === 'string' &&
+              ` You can see the answers after ${new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}.`}
+          </p>
+          <Link
+            to={ROUTES.STUDENT_RESULT(attemptId!)}
+            className="mt-4 inline-block rounded-xl bg-brand-700 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-800 dark:bg-brand-600"
+          >
+            Back to result
+          </Link>
+        </div>
+      );
+    }
     const raw = (error as { response?: { data?: { error?: unknown } } })?.response?.data?.error;
     const msg = typeof raw === 'string' ? raw : 'Could not load review.';
     return (
@@ -282,7 +312,7 @@ export function AttemptReviewPage() {
 
   const { attempt, questions } = data;
   const total = questions.length;
-  const maxScore = total * 4;
+  const maxScore = attempt.maxScore ?? total * 4;
   const score = attempt.score ?? 0;
   const percentage = maxScore > 0 ? Math.max(0, Math.round((score / maxScore) * 100)) : 0;
 

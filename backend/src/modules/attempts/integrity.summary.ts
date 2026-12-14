@@ -42,6 +42,12 @@ const AWAY_SEVERITY: Partial<Record<IntegritySignal, number>> = {
   PAGE_EXIT: 3,
 };
 
+// A glance at a notification, the screen waking or a page reload is not
+// "leaving the exam": an absence that came back within these limits is left
+// out. Same thresholds as the student's own banner.
+export const BRIEF_AWAY_SECONDS = 5;
+export const RELOAD_GRACE_SECONDS = 15;
+
 export function summarizeIntegrity(
   events: { episodeId: string; type: IntegritySignal; occurredAt: Date }[],
 ): IntegritySummary {
@@ -77,11 +83,15 @@ export function summarizeIntegrity(
       .sort((a, b) => a - b);
     const endMs = returns.find((t) => t >= startMs) ?? returns.at(-1);
 
+    const durationSeconds = endMs === undefined ? null : Math.max(0, (endMs - startMs) / 1000);
+    const limit = away.some((s) => s.type === 'PAGE_EXIT') ? RELOAD_GRACE_SECONDS : BRIEF_AWAY_SECONDS;
+    if (durationSeconds !== null && durationSeconds < limit) continue;
+
     incidents.push({
       type: worst.type as IntegrityIncidentType,
       at: new Date(startMs).toISOString(),
       atMs: startMs,
-      durationSeconds: endMs === undefined ? null : Math.max(0, Math.round((endMs - startMs) / 1000)),
+      durationSeconds: durationSeconds === null ? null : Math.round(durationSeconds),
     });
   }
 

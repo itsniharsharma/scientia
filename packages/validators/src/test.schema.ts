@@ -50,6 +50,9 @@ export const updateTestSchema = z
     name: z.string().trim().min(1).max(100).optional(),
     scheduledAt: z.string().datetime().optional(),
     status: z.enum(['DRAFT', 'SCHEDULED', 'COMPLETED']).optional(),
+    marksCorrect: z.number().int().min(1).max(100).optional(),
+    marksWrong: z.number().int().min(-100).max(0).optional(),
+    multiPartial: z.boolean().optional(),
   })
   .refine((d) => Object.keys(d).length > 0, { message: 'At least one field is required' });
 
@@ -60,6 +63,8 @@ export const updateTestQuestionSchema = z
     questionText: z.string().min(1, 'Question text cannot be empty').optional(),
     questionImageUrl: z.string().nullable().optional(),
     optionsJson: z.array(optionSnapshotSchema).optional(),
+    /** Answer-key correction for an INTEGER question. */
+    integerAnswer: z.number().int().nullable().optional(),
     position: z.number().int().min(1).optional(),
   })
   .refine((d) => Object.keys(d).length > 0, { message: 'At least one field is required' });

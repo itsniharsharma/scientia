@@ -95,3 +95,28 @@ describe('computeScore', () => {
     expect(result.totalScore).toBe(3); // 4 - 1 + 0 = 3
   });
 });
+
+describe('marking scheme', () => {
+  const multi = { type: 'choice' as const, optionIds: ['a', 'b', 'c'] };
+  const scheme = { marksCorrect: 4, marksWrong: -2, multiPartial: true };
+
+  it('uses the test\'s own marks for right and wrong answers', () => {
+    expect(scoreResponse('SINGLE_CHOICE', { type: 'choice', optionIds: ['x'] }, { type: 'choice', optionIds: ['x'] }, { marksCorrect: 3, marksWrong: 0, multiPartial: false }).points).toBe(3);
+    expect(scoreResponse('SINGLE_CHOICE', { type: 'choice', optionIds: ['y'] }, { type: 'choice', optionIds: ['x'] }, { marksCorrect: 3, marksWrong: 0, multiPartial: false }).points).toBe(0);
+  });
+
+  it('gives +1 per correct option when partial marking is on and no wrong option is picked', () => {
+    const r = scoreResponse('MULTI_CHOICE', { type: 'choice', optionIds: ['a', 'b'] }, multi, scheme);
+    expect(r.points).toBe(2);
+    expect(r.isCorrect).toBe(false);
+  });
+
+  it('still gives full marks for all correct options, and the penalty for any wrong option', () => {
+    expect(scoreResponse('MULTI_CHOICE', { type: 'choice', optionIds: ['a', 'b', 'c'] }, multi, scheme).points).toBe(4);
+    expect(scoreResponse('MULTI_CHOICE', { type: 'choice', optionIds: ['a', 'd'] }, multi, scheme).points).toBe(-2);
+  });
+
+  it('gives no partial credit when the test has partial marking off', () => {
+    expect(scoreResponse('MULTI_CHOICE', { type: 'choice', optionIds: ['a'] }, multi, { ...scheme, multiPartial: false }).points).toBe(-2);
+  });
+});

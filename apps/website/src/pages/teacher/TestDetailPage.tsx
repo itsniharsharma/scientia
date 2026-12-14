@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { getTest, updateTest } from '../../lib/tests.api';
 import { ROUTES } from '../../routes';
+import { getApiErrorMessage } from '../../lib/api-error';
 import type { TestStatus } from '../../types/test';
 import { QuestionContent } from '../../components/QuestionContent';
 import { OptionContent } from '../../components/OptionContent';
@@ -39,12 +41,15 @@ export function TestDetailPage() {
     enabled: !!testId,
   });
 
+  const [actionError, setActionError] = useState<string | null>(null);
   const updateMutation = useMutation({
     mutationFn: (status: TestStatus) => updateTest(testId!, { status }),
+    onMutate: () => setActionError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['test', testId] });
       queryClient.invalidateQueries({ queryKey: ['tests'] });
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Could not change the status.')),
   });
 
   if (isLoading) {
@@ -92,7 +97,7 @@ export function TestDetailPage() {
           >
             Edit Questions
           </button>
-          {nextStatus && (
+          {nextStatus && !test.locked && (
             <button
               onClick={() => updateMutation.mutate(nextStatus)}
               disabled={updateMutation.isPending}
@@ -103,6 +108,19 @@ export function TestDetailPage() {
           )}
         </div>
       </div>
+
+      {actionError && (
+        <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+          {actionError}
+        </div>
+      )}
+
+      {test.locked && (
+        <div className="mb-4 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-900 dark:bg-yellow-950/30 dark:text-yellow-300">
+          Students have started this test. Its time, status, marking and question list are locked so nobody's
+          attempt changes under them. Give a student more time from Analytics.
+        </div>
+      )}
 
       {/* Metadata */}
       <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -118,6 +136,15 @@ export function TestDetailPage() {
           </div>
         ))}
       </div>
+
+      <MarkingSchemeCard
+        key={`${test.marksCorrect}/${test.marksWrong}/${test.multiPartial}`}
+        testId={test.id}
+        locked={test.locked}
+        marksCorrect={test.marksCorrect}
+        marksWrong={test.marksWrong}
+        multiPartial={test.multiPartial}
+      />
 
       {/* Questions */}
       <div className="rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
@@ -178,6 +205,75 @@ export function TestDetailPage() {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+function MarkingSchemeCard(props: {
+  testId: string;
+  locked: boolean;
+  marksCorrect: number;
+  marksWrong: number;
+  multiPartial: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const [correct, setCorrect] = useState(String(props.marksCorrect));
+  const [wrong, setWrong] = useState(String(Math.abs(props.marksWrong)));
+  const [partial, setPartial] = useState(props.multiPartial);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const c = Number(correct);
+  const w = Number(wrong);
+  const valid = Number.isInteger(c) && c >= 1 && c <= 100 && Number.isInteger(w) && w >= 0 && w <= 100;
+  const changed = c !== props.marksCorrect || -w !== props.marksWrong || partial !== props.multiPartial;
+
+  const save = useMutation({
+    mutationFn: () => updateTest(props.testId, { marksCorrect: c, marksWrong: -w, multiPartial: partial }),
+    onSuccess: () => {
+      setMessage({ ok: true, text: 'Marking saved.' });
+      queryClient.invalidateQueries({ queryKey: ['test', props.testId] });
+      queryClient.invalidateQueries({ queryKey: ['tests'] });
+    },
+    onError: (err) => setMessage({ ok: false, text: getApiErrorMessage(err, 'Could not save marking.') }),
+  });
+
+  const input =
+    'w-16 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white';
+
+  return (
+    <div className="mb-8 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
+      <h2 className="text-base font-semibold text-slate-900 dark:text-white">Marking</h2>
+      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-600 dark:text-slate-300">
+        <label className="flex items-center gap-2">
+          Correct +
+          <input className={input} inputMode="numeric" value={correct} disabled={props.locked}
+            onChange={(e) => setCorrect(e.target.value.trim())} aria-label="Marks for a correct answer" />
+        </label>
+        <label className="flex items-center gap-2">
+          Wrong −
+          <input className={input} inputMode="numeric" value={wrong} disabled={props.locked}
+            onChange={(e) => setWrong(e.target.value.trim())} aria-label="Marks taken for a wrong answer" />
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={partial} disabled={props.locked} onChange={(e) => setPartial(e.target.checked)} />
+          Partial marks on multi-correct (+1 per correct option, if no wrong option picked)
+        </label>
+        {!props.locked && (
+          <button
+            onClick={() => save.mutate()}
+            disabled={!valid || !changed || save.isPending}
+            className="rounded-lg bg-brand-700 px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50 dark:bg-brand-600"
+          >
+            {save.isPending ? 'Saving...' : 'Save'}
+          </button>
+        )}
+      </div>
+      {!valid && <p className="mt-2 text-xs text-red-600 dark:text-red-400">Use whole numbers: correct 1–100, wrong 0–100.</p>}
+      {message && (
+        <p role="status" className={`mt-2 text-sm ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+          {message.text}
+        </p>
+      )}
     </div>
   );
 }

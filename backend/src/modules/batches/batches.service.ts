@@ -83,7 +83,7 @@ export async function getBatch(
         orderBy: { joinedAt: 'asc' },
       },
       tests: {
-        include: { _count: { select: { testQuestions: true } } },
+        include: { _count: { select: { testQuestions: true, attempts: true } } },
         orderBy: { createdAt: 'desc' },
       },
     },
@@ -109,6 +109,10 @@ export async function getBatch(
     scheduledAt: t.scheduledAt.toISOString(),
     status: resolveTestStatus(t) as TestDto['status'],
     questionCount: t._count.testQuestions,
+    marksCorrect: t.marksCorrect,
+    marksWrong: t.marksWrong,
+    multiPartial: t.multiPartial,
+    locked: t._count.attempts > 0,
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
   }));

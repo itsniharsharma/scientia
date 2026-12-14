@@ -308,6 +308,12 @@ model Test {
   durationMinutes Int
   scheduledAt     DateTime
   status          TestStatus @default(DRAFT)
+  /// Marking scheme. marksWrong is the (usually negative) mark for a wrong
+  /// answer. With multiPartial, a multi-correct answer that picks only some of
+  /// the correct options (and no wrong one) earns +1 per option picked.
+  marksCorrect    Int        @default(4)
+  marksWrong      Int        @default(-1)
+  multiPartial    Boolean    @default(false)
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
@@ -366,6 +372,9 @@ model Attempt {
   correctCount     Int?
   wrongCount       Int?
   unattemptedCount Int?
+  /// Set when a teacher gives this student extra time or reopens the attempt;
+  /// replaces the test's end time for this student only.
+  deadlineOverride DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
@@ -387,11 +396,14 @@ model Response {
   selectedAnswerJson Json?
   isCorrect          Boolean?
   answeredAt         DateTime?
+  /// "Mark for review" — kept on the server so it follows the student across devices.
+  markedForReview    Boolean   @default(false)
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
   attempt      Attempt      @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  testQuestion TestQuestion @relation(fields: [testQuestionId], references: [id], onDelete: Cascade)
+  /// Restrict: a question students have answered can never be deleted out from under their results.
+  testQuestion TestQuestion @relation(fields: [testQuestionId], references: [id], onDelete: Restrict)
 
   @@unique([attemptId, testQuestionId])
   @@index([attemptId])

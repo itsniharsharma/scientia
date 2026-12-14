@@ -1,53 +1,62 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { getAttempt, saveResponses, submitAttempt } from '../../lib/attempts.api';
-import { createRequestQueue } from '../../lib/requestQueue';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { getAttempt, saveResponses, submitAttempt, apiErrorCode } from '../../lib/attempts.api';
 import { useExamIntegrity } from '../../lib/useExamIntegrity';
 import { ROUTES } from '../../routes';
-import type { AttemptWithDetailsDto, SelectedAnswer } from '../../types/attempt';
-import type { TestQuestionDto, TestOptionSnapshot } from '../../types/test';
+import type { AttemptWithDetailsDto, ExamQuestionDto, SelectedAnswer } from '../../types/attempt';
 import { QuestionContent } from '../../components/QuestionContent';
 import { OptionContent } from '../../components/OptionContent';
 import { QuestionPalette, QuestionPaletteDrawer } from '../../components/exam/QuestionPalette';
 import { isAnswered, paletteStatus, summarisePalette } from '../../lib/questionPalette';
+import { createServerClock, secondsLeft, type ServerClock } from '../../lib/serverClock';
+import {
+  createAnswerOutbox,
+  classifySaveError,
+  loadUnsaved,
+  type AnswerOutbox,
+  type KeyValueStorage,
+  type OutboxStatus,
+} from '../../lib/answerOutbox';
 
-// ─── Local-storage crash recovery ────────────────────────────────────────────
+// ─── Device storage (never allowed to crash the exam) ─────────────────────────
 
-const lsKey = (id: string) => `exam_state_${id}`;
-
-interface LocalState {
-  currentIndex: number;
-  markedIds: string[];
-}
-
-function loadLocalState(attemptId: string): LocalState {
+function safeStorage(): KeyValueStorage | null {
   try {
-    const raw = localStorage.getItem(lsKey(attemptId));
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<LocalState>;
-      return {
-        currentIndex: Number.isInteger(parsed.currentIndex) ? parsed.currentIndex! : 0,
-        markedIds: Array.isArray(parsed.markedIds) ? parsed.markedIds : [],
-      };
-    }
-  } catch {}
-  return { currentIndex: 0, markedIds: [] };
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
 }
 
-function saveLocalState(attemptId: string, state: LocalState) {
-  localStorage.setItem(lsKey(attemptId), JSON.stringify(state));
+const positionKey = (id: string) => `exam_state_${id}`;
+
+function loadPosition(attemptId: string): number {
+  try {
+    const raw = safeStorage()?.getItem(positionKey(attemptId));
+    const n = raw ? (JSON.parse(raw) as { currentIndex?: unknown }).currentIndex : 0;
+    return Number.isInteger(n) ? (n as number) : 0;
+  } catch {
+    return 0;
+  }
 }
 
-function clearLocalState(attemptId: string) {
-  localStorage.removeItem(lsKey(attemptId));
+function savePosition(attemptId: string, currentIndex: number) {
+  try {
+    safeStorage()?.setItem(positionKey(attemptId), JSON.stringify({ currentIndex }));
+  } catch {
+    // Storage full or blocked: losing the position on reload is harmless.
+  }
 }
 
-// ─── Timer helpers ────────────────────────────────────────────────────────────
-
-function calcRemaining(startedAt: string, durationMinutes: number): number {
-  const endMs = new Date(startedAt).getTime() + durationMinutes * 60 * 1000;
-  return Math.max(0, Math.floor((endMs - Date.now()) / 1000));
+function forgetDevice(attemptId: string) {
+  try {
+    safeStorage()?.removeItem(positionKey(attemptId));
+  } catch {
+    /* ignore */
+  }
 }
+
+// ─── Time ─────────────────────────────────────────────────────────────────────
 
 function formatTime(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -57,65 +66,159 @@ function formatTime(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+// At the deadline every student's screen submits at once. Spreading those
+// submits over a few seconds keeps the server from being hit by all of them
+// in the same instant; the server accepts them for 30 s after the deadline.
+const BELL_JITTER_MS = 5_000;
+// How long a submit waits for unsent answers before going ahead.
+const SUBMIT_FLUSH_WAIT_MS = 12_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(fallback), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      () => {
+        clearTimeout(t);
+        resolve(fallback);
+      },
+    );
+  });
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ─── Integer answer ───────────────────────────────────────────────────────────
+
+// Whole numbers only. A decimal used to be cut down silently (2.5 saved as 2,
+// 1e3 as 1), and a mouse wheel over a focused number box changed the answer.
+// Now the box takes text, accepts only an optional minus and digits, and says
+// so when something else is typed; the last valid answer stays saved.
+function IntegerAnswerInput({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: number | null;
+  disabled: boolean;
+  onChange: (value: number | null) => void;
+}) {
+  const [draft, setDraft] = useState(value === null ? '' : String(value));
+  const [error, setError] = useState<string | null>(null);
+
+  const accept = (text: string) => {
+    setDraft(text);
+    const t = text.trim();
+    if (t === '') {
+      setError(null);
+      onChange(null);
+      return;
+    }
+    if (t === '-') {
+      setError(null);
+      return;
+    }
+    if (!/^-?\d+$/.test(t)) {
+      setError('Whole numbers only (no decimals or letters). Your last valid answer is still saved.');
+      return;
+    }
+    const n = Number(t);
+    if (!Number.isSafeInteger(n) || Math.abs(n) > 1_000_000_000) {
+      setError('That number is too large.');
+      return;
+    }
+    setError(null);
+    onChange(n);
+  };
+
+  return (
+    <div>
+      <label className="block text-sm font-medium text-slate-600 mb-2 dark:text-slate-300">
+        Enter your answer (a whole number):
+      </label>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => accept(draft.startsWith('-') ? draft.slice(1) : `-${draft}`)}
+          aria-label="Make the number negative or positive"
+          className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 text-lg font-semibold text-slate-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
+        >
+          ±
+        </button>
+        <input
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          disabled={disabled}
+          value={draft}
+          onChange={(e) => accept(e.target.value)}
+          aria-invalid={!!error}
+          className="h-11 w-44 rounded-xl border border-slate-200 px-4 text-base text-slate-900 outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-brand-500 dark:focus:ring-offset-slate-800"
+          placeholder="e.g. 42"
+        />
+      </div>
+      {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {draft !== '' && !disabled && (
+        <button
+          type="button"
+          onClick={() => accept('')}
+          className="mt-3 text-xs font-semibold text-slate-500 underline underline-offset-2 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400"
+        >
+          Clear response
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ─── Question renderer ────────────────────────────────────────────────────────
 
 function QuestionPanel({
   question,
   answer,
+  locked,
   onChange,
 }: {
-  question: TestQuestionDto;
+  question: ExamQuestionDto;
   answer: SelectedAnswer | null;
+  locked: boolean;
   onChange: (ans: SelectedAnswer | null) => void;
 }) {
-  if (question.questionType === 'INTEGER') {
-    const intVal =
-      answer?.type === 'integer' ? (answer.value !== null ? String(answer.value) : '') : '';
+  const content = (
+    <QuestionContent
+      questionText={question.questionText}
+      questionImageUrl={question.questionImageUrl}
+      latexContent={question.latexContent}
+    />
+  );
 
+  if (question.questionType === 'INTEGER') {
     return (
       <div className="space-y-4">
-        <QuestionContent
-          questionText={question.questionText}
-          questionImageUrl={question.questionImageUrl}
-          latexContent={question.latexContent}
+        {content}
+        <IntegerAnswerInput
+          key={question.id}
+          value={answer?.type === 'integer' ? answer.value : null}
+          disabled={locked}
+          onChange={(v) => onChange(v === null ? null : { type: 'integer', value: v })}
         />
-        <div>
-          <label className="block text-sm font-medium text-slate-600 mb-2 dark:text-slate-300">
-            Enter your answer (integer):
-          </label>
-          <input
-            type="number"
-            value={intVal}
-            onChange={(e) => {
-              const val = e.target.value.trim();
-              if (val === '') {
-                onChange(null);
-              } else {
-                const parsed = parseInt(val, 10);
-                if (!isNaN(parsed)) onChange({ type: 'integer', value: parsed });
-              }
-            }}
-            className="w-40 rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-brand-500 dark:focus:ring-offset-slate-800"
-            placeholder="e.g. 42"
-          />
-        </div>
       </div>
     );
   }
 
-  // SINGLE_CHOICE or MULTI_CHOICE
-  const selectedIds: string[] =
-    answer?.type === 'choice' ? answer.optionIds : [];
+  const selectedIds: string[] = answer?.type === 'choice' ? answer.optionIds : [];
 
   const toggleOption = (optId: string) => {
+    if (locked) return;
     if (question.questionType === 'SINGLE_CHOICE') {
-      if (selectedIds[0] === optId) {
-        onChange(null); // deselect
-      } else {
-        onChange({ type: 'choice', optionIds: [optId] });
-      }
+      // Tapping the chosen option again does nothing: an accidental double
+      // tap on a phone used to erase the answer. "Clear response" does that.
+      if (selectedIds[0] !== optId) onChange({ type: 'choice', optionIds: [optId] });
     } else {
-      // MULTI_CHOICE
       const next = selectedIds.includes(optId)
         ? selectedIds.filter((id) => id !== optId)
         : [...selectedIds, optId];
@@ -125,44 +228,50 @@ function QuestionPanel({
 
   return (
     <div className="space-y-4">
-      <QuestionContent
-        questionText={question.questionText}
-        questionImageUrl={question.questionImageUrl}
-        latexContent={question.latexContent}
-      />
+      {content}
       {question.questionType === 'MULTI_CHOICE' && (
         <p className="text-xs text-slate-400 dark:text-slate-500">Select all that apply</p>
       )}
       <div className="space-y-2.5">
-        {(question.optionsJson as TestOptionSnapshot[])
+        {[...question.optionsJson]
           .sort((a, b) => a.position - b.position)
           .map((opt) => {
             const selected = selectedIds.includes(opt.id);
             return (
               <button
                 key={opt.id}
+                type="button"
                 onClick={() => toggleOption(opt.id)}
+                disabled={locked}
+                aria-pressed={selected}
                 className={[
-                  'w-full rounded-xl border px-4 py-3 text-left text-sm transition-colors',
+                  'w-full rounded-xl border px-4 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed',
                   selected
                     ? 'border-brand-400 bg-brand-50 text-brand-800 dark:border-brand-600 dark:bg-brand-950/30 dark:text-brand-300'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300 hover:bg-brand-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-brand-700 dark:hover:bg-brand-950/20',
                 ].join(' ')}
               >
                 <div className="flex gap-2">
-                  <span className="font-medium shrink-0">
-                    {String.fromCharCode(64 + opt.position)}.
-                  </span>
+                  <span className="font-medium shrink-0">{String.fromCharCode(64 + opt.position)}.</span>
                   <OptionContent
                     optionText={opt.optionText}
                     optionImageUrl={opt.optionImageUrl}
-                    latexContent={opt.latexContent}
+                    latexContent={opt.latexContent ?? null}
                   />
                 </div>
               </button>
             );
           })}
       </div>
+      {selectedIds.length > 0 && !locked && (
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className="text-xs font-semibold text-slate-500 underline underline-offset-2 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400"
+        >
+          Clear response
+        </button>
+      )}
     </div>
   );
 }
@@ -170,59 +279,86 @@ function QuestionPanel({
 // ─── Submit Modal ─────────────────────────────────────────────────────────────
 
 function SubmitModal({
-  questions,
-  responses,
-  markedIds,
+  answered,
+  marked,
+  total,
+  unsaved,
   submitting,
+  error,
   onConfirm,
+  onRetrySave,
   onCancel,
 }: {
-  questions: TestQuestionDto[];
-  responses: Map<string, SelectedAnswer | null>;
-  markedIds: Set<string>;
+  answered: number;
+  marked: number;
+  total: number;
+  unsaved: number;
   submitting: boolean;
+  error: string | null;
   onConfirm: () => void;
+  onRetrySave: () => void;
   onCancel: () => void;
 }) {
-  const attempted = questions.filter((q) => isAnswered(responses.get(q.id))).length;
-  const marked = questions.filter((q) => markedIds.has(q.id)).length;
-  const notAttempted = questions.length - attempted;
+  const notAttempted = total - answered;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/70">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-xl mx-4 dark:bg-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/70" role="dialog" aria-modal="true">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl mx-4 sm:p-8 dark:bg-slate-800">
         <h2 className="text-lg font-bold text-slate-900 mb-2 dark:text-white">Submit Exam?</h2>
-        <p className="text-sm text-slate-500 mb-6 dark:text-slate-400">
-          Once submitted, you cannot make changes.
-        </p>
+        <p className="text-sm text-slate-500 mb-6 dark:text-slate-400">Once submitted, you cannot make changes.</p>
 
         <div className="space-y-3 mb-6">
-          <SumRow label="Attempted" value={attempted} color="text-green-700 dark:text-green-400" />
+          <SumRow label="Attempted" value={answered} color="text-green-700 dark:text-green-400" />
           <SumRow label="Not Attempted" value={notAttempted} color="text-red-600 dark:text-red-400" />
-          <SumRow label="Marked for Review" value={marked} color="text-orange-500 dark:text-orange-400" />
-          <SumRow label="Total Questions" value={questions.length} color="text-slate-700 dark:text-slate-200" />
+          <SumRow label="Marked for Review" value={marked} color="text-yellow-600 dark:text-yellow-400" />
+          <SumRow label="Total Questions" value={total} color="text-slate-700 dark:text-slate-200" />
         </div>
 
-        {notAttempted > 0 && (
+        {unsaved > 0 && (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+            <p className="font-semibold">
+              {unsaved} answer{unsaved > 1 ? 's have' : ' has'} not reached the server yet.
+            </p>
+            <p className="mt-1">Check your internet and tap “Retry saving”. If you submit now, {unsaved > 1 ? 'they' : 'it'} will not count.</p>
+            <button
+              type="button"
+              onClick={onRetrySave}
+              disabled={submitting}
+              className="mt-2 rounded-lg border border-red-300 px-3 py-1.5 font-semibold hover:bg-red-100 disabled:opacity-50 dark:border-red-800 dark:hover:bg-red-950/50"
+            >
+              Retry saving
+            </button>
+          </div>
+        )}
+
+        {unsaved === 0 && notAttempted > 0 && (
           <div className="mb-5 rounded-xl bg-yellow-50 border border-yellow-200 px-4 py-3 text-xs text-yellow-700 dark:bg-yellow-950/30 dark:border-yellow-900 dark:text-yellow-400">
             You have {notAttempted} unattempted question{notAttempted > 1 ? 's' : ''}. Unattempted questions score 0.
           </div>
         )}
 
+        {error && (
+          <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+            {error}
+          </div>
+        )}
+
         <div className="flex gap-3">
           <button
+            type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             Review Again
           </button>
           <button
+            type="button"
             onClick={onConfirm}
             disabled={submitting}
             className="flex-1 rounded-xl bg-brand-700 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 transition-colors disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700"
           >
-            {submitting ? 'Submitting...' : 'Confirm Submit'}
+            {submitting ? 'Submitting…' : unsaved > 0 ? 'Submit anyway' : 'Confirm Submit'}
           </button>
         </div>
       </div>
@@ -239,269 +375,355 @@ function SumRow({ label, value, color }: { label: string; value: number; color: 
   );
 }
 
+// ─── Time's up ────────────────────────────────────────────────────────────────
+
+function TimeUpOverlay({ message, failed, onRetry }: { message: string; failed: boolean; onRetry: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 px-4" role="alertdialog" aria-modal="true" aria-live="assertive">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl dark:bg-slate-800">
+        <p className="text-3xl" aria-hidden>
+          ⏰
+        </p>
+        <h2 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">Time's up</h2>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{message}</p>
+        {failed ? (
+          <>
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              Your saved answers are safe on the server. Your result will be ready as soon as the connection is back.
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-4 w-full rounded-xl bg-brand-700 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 dark:bg-brand-600"
+            >
+              Try again now
+            </button>
+          </>
+        ) : (
+          <div className="mx-auto mt-4 h-6 w-6 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" aria-hidden />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Save status ──────────────────────────────────────────────────────────────
+
+function SaveIndicator({ status, unsaved }: { status: OutboxStatus; unsaved: number }) {
+  if (status === 'idle') return null;
+  const view: Record<Exclude<OutboxStatus, 'idle'>, [string, string]> = {
+    saving: ['Saving…', 'text-slate-400 dark:text-slate-500'],
+    saved: ['✓ All answers saved', 'text-green-600 dark:text-green-400'],
+    retrying: [
+      `⚠ ${unsaved} not saved yet — retrying`,
+      'text-amber-600 dark:text-amber-400',
+    ],
+    'signed-out': ['Signed out — answers kept on this device', 'text-red-600 dark:text-red-400'],
+    closed: ['Time is over', 'text-red-600 dark:text-red-400'],
+  };
+  const [text, color] = view[status];
+  return (
+    <p className={`text-[11px] leading-tight ${color}`} aria-live="polite">
+      {text}
+    </p>
+  );
+}
+
 // ─── Main ExamRunner ──────────────────────────────────────────────────────────
+
+type Phase = 'exam' | 'time-up' | 'done';
 
 export function ExamRunnerPage() {
   const { attemptId } = useParams<{ attemptId: string }>();
   const navigate = useNavigate();
 
   const [attempt, setAttempt] = useState<AttemptWithDetailsDto | null>(null);
-  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Core exam state
-  const [responses, setResponses] = useState<Map<string, SelectedAnswer | null>>(new Map());
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answers, setAnswers] = useState<Map<string, SelectedAnswer | null>>(new Map());
   const [markedIds, setMarkedIds] = useState<Set<string>>(new Set());
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  // What the student sees about autosave: every answer is sent the moment it
-  // changes; 'retrying' means a save failed and will be resent.
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'retrying'>('idle');
-  const [timeRemaining, setTimeRemaining] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(0);
+  const [phase, setPhase] = useState<Phase>('exam');
+  const [timeUpMessage, setTimeUpMessage] = useState('Submitting your answers…');
+  const [timeUpFailed, setTimeUpFailed] = useState(false);
+
+  const [saveStatus, setSaveStatus] = useState<OutboxStatus>('idle');
+  const [unsavedCount, setUnsavedCount] = useState(0);
+
   const [showSubmit, setShowSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
-  const autosaveTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const pendingSaveRef = useRef<Set<string>>(new Set());
-  // Latest answers, for retries: a flush must resend the CURRENT answer, never
-  // one captured by an older render.
-  const responsesRef = useRef(responses);
-  responsesRef.current = responses;
-  const inFlightRef = useRef(0);
-  // Every save request goes through this queue so they always land at the
-  // server in the order they were made — prevents an in-flight request
-  // carrying a stale answer from overwriting a newer one that finished first.
-  const saveQueueRef = useRef(createRequestQueue());
-  // Stable refs so intervals always call the latest callbacks without restarting
-  const flushPendingSaveRef = useRef<() => void>(() => {});
-  const handleAutoSubmitRef = useRef<() => void>(() => {});
+  const clockRef = useRef<ServerClock | null>(null);
+  const outboxRef = useRef<AnswerOutbox | null>(null);
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  const markedRef = useRef(markedIds);
+  markedRef.current = markedIds;
+  const phaseRef = useRef<Phase>('exam');
+  phaseRef.current = phase;
 
-  // Records leaving the exam (tab/app switch, focus loss, closing the page)
-  // and screenshot shortcuts from the moment the exam is on screen.
-  const integrity = useExamIntegrity(attemptId, !!attempt && !loading);
+  const integrity = useExamIntegrity(attemptId, !!attempt);
+  const integrityRef = useRef(integrity);
+  integrityRef.current = integrity;
 
-  // ── Load attempt on mount ───────────────────────────────────────────────────
+  const goToResult = useCallback(() => {
+    if (!attemptId) return;
+    setPhase('done');
+    outboxRef.current?.clear();
+    forgetDevice(attemptId);
+    navigate(ROUTES.STUDENT_RESULT(attemptId), { replace: true });
+  }, [attemptId, navigate]);
+
+  // ── Load the attempt, sync the clock, restore unsent answers ──────────────
   useEffect(() => {
     if (!attemptId) return;
+    let cancelled = false;
+    const sentAt = Date.now();
 
     getAttempt(attemptId)
       .then((data) => {
-        if (data.status === 'SUBMITTED' || data.status === 'EXPIRED') {
-          navigate(ROUTES.STUDENT_RESULT(attemptId), { replace: true });
+        if (cancelled) return;
+        if (data.status !== 'IN_PROGRESS') {
+          goToResult();
           return;
         }
+        clockRef.current = createServerClock(data.serverNow, sentAt, Date.now());
 
-        const localState = loadLocalState(attemptId);
-
-        // Restore responses from server
-        const resMap = new Map<string, SelectedAnswer | null>();
-        for (const q of data.questions) {
-          const serverResp = data.responses.find((r) => r.testQuestionId === q.id);
-          resMap.set(q.id, serverResp?.selectedAnswerJson ?? null);
+        // Server state, overlaid with anything this device changed but never
+        // got confirmed (a crash, a closed app, a reload while offline).
+        const ans = new Map<string, SelectedAnswer | null>();
+        const marked = new Set<string>();
+        for (const r of data.responses) {
+          ans.set(r.testQuestionId, r.selectedAnswerJson);
+          if (r.markedForReview) marked.add(r.testQuestionId);
+        }
+        const known = new Set(data.questions.map((q) => q.id));
+        for (const [id, local] of loadUnsaved(safeStorage(), attemptId)) {
+          if (!known.has(id)) continue;
+          ans.set(id, local.answer);
+          if (local.marked) marked.add(id);
+          else marked.delete(id);
         }
 
         setAttempt(data);
-        setResponses(resMap);
-        setCurrentIndex(Math.min(localState.currentIndex, data.questions.length - 1));
-        setMarkedIds(new Set(localState.markedIds));
-        setTimeRemaining(calcRemaining(data.test.scheduledAt, data.test.durationMinutes));
-        setLoading(false);
+        setAnswers(ans);
+        setMarkedIds(marked);
+        setCurrentIndex(Math.min(Math.max(0, loadPosition(attemptId)), data.questions.length - 1));
+        setTimeLeft(secondsLeft(data.deadline, clockRef.current));
       })
       .catch(() => {
-        setLoadError('Failed to load exam. Please refresh.');
-        setLoading(false);
+        if (!cancelled) setLoadError('Could not load the exam. Check your internet and refresh the page.');
       });
-  }, [attemptId, navigate]);
 
-  // ── Countdown timer ─────────────────────────────────────────────────────────
+    return () => {
+      cancelled = true;
+    };
+  }, [attemptId, goToResult]);
+
+  // ── Answer outbox ─────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!attempt || loading) return;
+    if (!attempt || !attemptId) return;
+    const outbox = createAnswerOutbox({
+      attemptId,
+      storage: safeStorage(),
+      send: async (items) => {
+        await saveResponses(attemptId, items);
+      },
+      classify: classifySaveError,
+      onStatus: (status, unsaved) => {
+        setSaveStatus(status);
+        setUnsavedCount(unsaved);
+      },
+    });
+    outboxRef.current = outbox;
+    setUnsavedCount(outbox.unsaved().size);
+    if (outbox.unsaved().size > 0) void outbox.flush();
 
-    countdownRef.current = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(countdownRef.current!);
-          handleAutoSubmitRef.current();
-          return 0;
+    const online = () => outbox.retryNow();
+    window.addEventListener('online', online);
+    return () => {
+      window.removeEventListener('online', online);
+      outbox.dispose();
+      outboxRef.current = null;
+    };
+  }, [attempt, attemptId]);
+
+  // ── Submitting ────────────────────────────────────────────────────────────
+
+  // The automatic submit at the deadline. Never leaves the student on a
+  // frozen screen: it keeps retrying with a visible status, and once the
+  // server says the attempt is closed it goes to the result.
+  const finishAtDeadline = useCallback(async () => {
+    if (!attemptId || phaseRef.current !== 'exam') return;
+    setPhase('time-up');
+    setShowSubmit(false);
+    setPaletteOpen(false);
+    setTimeUpFailed(false);
+    setTimeUpMessage('Saving your last answers…');
+    await integrityRef.current.beginSubmit();
+
+    const outbox = outboxRef.current;
+    if (outbox && outbox.unsaved().size > 0) {
+      await withTimeout(outbox.flush(), SUBMIT_FLUSH_WAIT_MS, 'retry');
+    }
+    setTimeUpMessage('Submitting your answers…');
+    await sleep(Math.random() * BELL_JITTER_MS);
+
+    for (let tries = 0; ; tries++) {
+      try {
+        await submitAttempt(attemptId);
+        integrityRef.current.endSubmit(true);
+        goToResult();
+        return;
+      } catch (err) {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        // Already closed (by the server at the deadline, or another device):
+        // the result exists — go there.
+        if (apiErrorCode(err) === 'ATTEMPT_CLOSED' || status === 422 || status === 409) {
+          integrityRef.current.endSubmit(true);
+          goToResult();
+          return;
         }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(countdownRef.current!);
-  }, [attempt, loading]);
-
-  // ── A failed save is retried after 5 s, not left for the 30 s tick ──────────
-  useEffect(() => {
-    if (saveState !== 'retrying') return;
-    const t = setTimeout(() => flushPendingSaveRef.current(), 5_000);
-    return () => clearTimeout(t);
-  }, [saveState]);
-
-  // ── 30-second autosave — started once, never restarted on answer changes ────
-  useEffect(() => {
-    if (!attempt || loading) return;
-
-    autosaveTimerRef.current = setInterval(() => {
-      flushPendingSaveRef.current();
-    }, 30_000);
-
-    return () => clearInterval(autosaveTimerRef.current!);
-  }, [attempt, loading]);
-
-  // ── Persist local state on index/marked changes ─────────────────────────────
-  useEffect(() => {
-    if (!attemptId || loading) return;
-    saveLocalState(attemptId, { currentIndex, markedIds: Array.from(markedIds) });
-  }, [currentIndex, markedIds, attemptId, loading]);
-
-  // ─── Save queue ───────────────────────────────────────────────────────────────
-  // Enqueues a save through the FIFO request queue so it only fires after every
-  // earlier save has finished — guarantees the server always sees answers in
-  // the order the student made them, so a slow older request can never clobber
-  // a newer one. Ordering guarantee is covered by src/lib/requestQueue.test.ts.
-  const enqueueSave = useCallback(
-    (payload: { testQuestionId: string; selectedAnswerJson: SelectedAnswer | null }[]) => {
-      if (!attemptId || payload.length === 0) return saveQueueRef.current.settled();
-      const ids = payload.map((p) => p.testQuestionId);
-      inFlightRef.current++;
-      setSaveState('saving');
-      return saveQueueRef.current.enqueue(async () => {
-        try {
-          await saveResponses(attemptId, payload);
-        } catch {
-          // Re-queue on failure so the next flush retries them
-          ids.forEach((id) => pendingSaveRef.current.add(id));
-        } finally {
-          inFlightRef.current--;
-          if (inFlightRef.current === 0) {
-            setSaveState(pendingSaveRef.current.size > 0 ? 'retrying' : 'saved');
-          }
+        if (tries >= 2) {
+          setTimeUpFailed(true);
+          setTimeUpMessage("Couldn't reach the server to submit.");
         }
-      });
-    },
-    [attemptId],
-  );
+        await sleep(Math.min(3_000 * (tries + 1), 15_000));
+        if ((phaseRef.current as Phase) !== 'time-up') return;
+      }
+    }
+  }, [attemptId, goToResult]);
 
-  // ─── Autosave flush ─────────────────────────────────────────────────────────
-  // Returns a promise that resolves once this flush (and every save queued
-  // before it) has settled, so callers (e.g. submit) can await actual
-  // completion instead of just firing the request and moving on.
-  const flushPendingSave = useCallback(() => {
-    if (pendingSaveRef.current.size === 0) return saveQueueRef.current.settled();
-    const ids = Array.from(pendingSaveRef.current);
-    pendingSaveRef.current = new Set();
+  const finishRef = useRef(finishAtDeadline);
+  finishRef.current = finishAtDeadline;
 
-    const payload = ids.map((qId) => ({
-      testQuestionId: qId,
-      selectedAnswerJson: responsesRef.current.get(qId) ?? null,
-    }));
+  // The server closed the attempt (time over, or a teacher's change): finish.
+  useEffect(() => {
+    if (saveStatus === 'closed' && phase === 'exam') void finishRef.current();
+  }, [saveStatus, phase]);
 
-    return enqueueSave(payload);
-  }, [enqueueSave]);
+  // ── Timer: always from the server-synced clock, never a tick counter ──────
+  useEffect(() => {
+    if (!attempt || phase !== 'exam') return;
+    const update = () => {
+      const clock = clockRef.current;
+      if (!clock) return;
+      const left = secondsLeft(attempt.deadline, clock);
+      setTimeLeft(left);
+      if (left <= 0) void finishRef.current();
+    };
+    update();
+    const timer = setInterval(update, 500);
+    // A phone coming back from sleep / another app: correct at once.
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('focus', update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('focus', update);
+    };
+  }, [attempt, phase]);
 
-  // Keep ref in sync so the stable autosave interval always calls the latest flush
-  flushPendingSaveRef.current = flushPendingSave;
+  const handleConfirmSubmit = async () => {
+    if (!attemptId || submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    await integrity.beginSubmit();
+    try {
+      // Wait for unsent answers to land before scoring them.
+      const outbox = outboxRef.current;
+      if (outbox && outbox.unsaved().size > 0) {
+        await withTimeout(outbox.flush(), SUBMIT_FLUSH_WAIT_MS, 'retry');
+      }
+      await submitAttempt(attemptId);
+      integrity.endSubmit(true);
+      goToResult();
+    } catch (err) {
+      integrity.endSubmit(false);
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (apiErrorCode(err) === 'ATTEMPT_CLOSED' || status === 409) {
+        // Already submitted (another device, or the server at the deadline).
+        goToResult();
+        return;
+      }
+      setSubmitError(
+        (err as { response?: unknown })?.response
+          ? 'The server could not submit right now. Your answers are saved — please try again.'
+          : "Couldn't reach the server. Check your internet and try again — your answers are saved.",
+      );
+      setSubmitting(false);
+    }
+  };
 
-  // ─── Answer change ───────────────────────────────────────────────────────────
-  const handleAnswerChange = useCallback(
-    (qId: string, answer: SelectedAnswer | null) => {
-      setResponses((prev) => {
-        const next = new Map(prev);
-        next.set(qId, answer);
-        return next;
-      });
-      // Send through the same ordered queue instead of a separate fire-and-forget
-      // call — avoids two unordered in-flight requests racing for this question.
-      pendingSaveRef.current.delete(qId);
-      enqueueSave([{ testQuestionId: qId, selectedAnswerJson: answer }]);
-    },
-    [enqueueSave],
-  );
+  // ── Answering ─────────────────────────────────────────────────────────────
 
-  // ─── Navigation ──────────────────────────────────────────────────────────────
+  const locked = phase !== 'exam';
+
+  const handleAnswerChange = useCallback((qId: string, answer: SelectedAnswer | null) => {
+    if (phaseRef.current !== 'exam') return;
+    setAnswers((prev) => new Map(prev).set(qId, answer));
+    outboxRef.current?.put(qId, { answer, marked: markedRef.current.has(qId) });
+  }, []);
+
   const goTo = useCallback(
     (index: number) => {
-      if (!attempt) return;
-      flushPendingSave();
-      setCurrentIndex(Math.max(0, Math.min(index, attempt.questions.length - 1)));
+      if (!attempt || !attemptId) return;
+      const next = Math.max(0, Math.min(index, attempt.questions.length - 1));
+      setCurrentIndex(next);
+      savePosition(attemptId, next);
     },
-    [attempt, flushPendingSave],
-  );
-
-  const openSubmit = useCallback(() => setShowSubmit(true), []);
-  const closePalette = useCallback(() => setPaletteOpen(false), []);
-
-  // Palette data, recomputed only when answers or marks change.
-  const questionIds = useMemo(() => attempt?.questions.map((q) => q.id) ?? [], [attempt]);
-  const statuses = useMemo(
-    () => questionIds.map((id) => paletteStatus(id, responses, markedIds)),
-    [questionIds, responses, markedIds],
-  );
-  const summary = useMemo(
-    () => summarisePalette(questionIds, responses, markedIds),
-    [questionIds, responses, markedIds],
+    [attempt, attemptId],
   );
 
   const handleToggleMark = () => {
-    if (!attempt) return;
+    if (!attempt || locked) return;
     const qId = attempt.questions[currentIndex].id;
+    const marked = !markedIds.has(qId);
     setMarkedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(qId)) next.delete(qId);
-      else next.add(qId);
+      if (marked) next.add(qId);
+      else next.delete(qId);
       return next;
     });
+    outboxRef.current?.put(qId, { answer: answersRef.current.get(qId) ?? null, marked });
   };
 
-  // ─── Submit ───────────────────────────────────────────────────────────────────
-  const handleAutoSubmit = useCallback(async () => {
-    if (!attemptId) return;
-    await integrity.beginSubmit();
-    try {
-      // Wait for the last answer(s) to actually land before scoring — otherwise
-      // the attempt can be submitted while a save is still in flight, and the
-      // question gets scored as unattempted. enqueueSave never rejects (failures
-      // are caught and re-queued), so this can't hang the submit on an error.
-      await flushPendingSave();
-      await submitAttempt(attemptId);
-      integrity.endSubmit(true);
-      clearLocalState(attemptId);
-      navigate(ROUTES.STUDENT_RESULT(attemptId), { replace: true });
-    } catch {
-      // Submit failed — getAttempt will auto-expire on next load
-      integrity.endSubmit(false);
-    }
-  }, [attemptId, navigate, flushPendingSave, integrity]);
-  // Keep ref in sync so the countdown interval always calls the latest auto-submit
-  handleAutoSubmitRef.current = handleAutoSubmit;
+  const openSubmit = useCallback(() => {
+    setSubmitError(null);
+    setShowSubmit(true);
+  }, []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
 
-  const handleConfirmSubmit = async () => {
-    if (!attemptId) return;
-    setSubmitting(true);
-    await integrity.beginSubmit();
-    try {
-      // Wait for the last answer(s) to actually land before scoring — see
-      // handleAutoSubmit for why this must be awaited, not fire-and-forget.
-      await flushPendingSave();
-      await submitAttempt(attemptId);
-      integrity.endSubmit(true);
-      clearLocalState(attemptId);
-      navigate(ROUTES.STUDENT_RESULT(attemptId), { replace: true });
-    } catch (err: unknown) {
-      const raw = (err as { response?: { data?: { error?: unknown } } })?.response?.data?.error;
-      // Still suspended: some browsers blur the window for alert(), which
-      // must not be recorded as the student leaving the exam.
-      alert(typeof raw === 'string' ? raw : 'Submission failed. Please try again.');
-      integrity.endSubmit(false);
-      setSubmitting(false);
-      setShowSubmit(false);
-    }
-  };
+  const questionIds = useMemo(() => attempt?.questions.map((q) => q.id) ?? [], [attempt]);
+  const statuses = useMemo(
+    () => questionIds.map((id) => paletteStatus(id, answers, markedIds)),
+    [questionIds, answers, markedIds],
+  );
+  const summary = useMemo(() => summarisePalette(questionIds, answers, markedIds), [questionIds, answers, markedIds]);
 
-  // ─── Loading / error states ──────────────────────────────────────────────────
-  if (loading) {
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  if (loadError) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-white px-4 dark:bg-slate-900">
+        <div className="max-w-sm rounded-xl border border-red-200 bg-red-50 px-6 py-4 text-center text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+          {loadError}
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-3 block w-full rounded-lg bg-red-600 py-2 font-semibold text-white"
+          >
+            Refresh
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!attempt) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-white text-slate-400 text-sm dark:bg-slate-900 dark:text-slate-500">
         Loading exam...
@@ -509,23 +731,13 @@ export function ExamRunnerPage() {
     );
   }
 
-  if (loadError || !attempt) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center bg-white dark:bg-slate-900">
-        <div className="rounded-xl border border-red-200 bg-red-50 px-6 py-4 text-sm text-red-700 max-w-sm text-center dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
-          {loadError ?? 'Exam not found.'}
-        </div>
-      </div>
-    );
-  }
-
   const { questions } = attempt;
   const currentQ = questions[currentIndex];
-  const currentAnswer = responses.get(currentQ.id) ?? null;
+  const currentAnswer = answers.get(currentQ.id) ?? null;
   const isMarked = markedIds.has(currentQ.id);
 
-  const timerWarning = timeRemaining < 300;
-  const timerCritical = timeRemaining < 60;
+  const timerWarning = timeLeft < 300;
+  const timerCritical = timeLeft < 60;
 
   const btn =
     'inline-flex items-center justify-center gap-1 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-40 md:py-2 md:text-xs';
@@ -535,12 +747,12 @@ export function ExamRunnerPage() {
       {/* ── Top bar ── */}
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 shadow-sm sm:px-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {attempt.test.name}
-          </h1>
-          <SaveIndicator state={saveState} />
+          <h1 className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{attempt.test.name}</h1>
+          <SaveIndicator status={saveStatus} unsaved={unsavedCount} />
         </div>
         <div
+          role="timer"
+          aria-label={`Time left ${formatTime(timeLeft)}`}
           className={[
             'flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums sm:px-4',
             timerCritical
@@ -554,7 +766,7 @@ export function ExamRunnerPage() {
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
           </svg>
-          {formatTime(timeRemaining)}
+          {formatTime(timeLeft)}
         </div>
         {/* Phones: the palette lives behind this button. */}
         <button
@@ -574,13 +786,22 @@ export function ExamRunnerPage() {
         </button>
       </header>
 
+      {saveStatus === 'signed-out' && (
+        <div role="alert" className="shrink-0 border-b border-red-200 bg-red-50 px-4 py-2 text-center text-xs font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400">
+          You were signed out. Your answers are kept on this device.{' '}
+          <Link to={ROUTES.STUDENT_LOGIN} className="underline">
+            Sign in again
+          </Link>{' '}
+          and continue the test to send them.
+        </div>
+      )}
+
       {integrity.incidents > 0 && (
         <div
           role="alert"
           className="shrink-0 border-b border-red-200 bg-red-50 px-4 py-2 text-center text-xs font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
         >
-          ⚑ Leaving the exam screen or taking a screenshot was recorded{' '}
-          {integrity.incidents === 1 ? 'once' : `${integrity.incidents} times`}. Your teacher will see this.
+          ⚑ You left the exam screen {integrity.incidents === 1 ? 'once' : `${integrity.incidents} times`}. Your teacher can see this.
         </div>
       )}
 
@@ -608,8 +829,10 @@ export function ExamRunnerPage() {
 
             <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-800/60">
               <QuestionPanel
+                key={currentQ.id}
                 question={currentQ}
                 answer={currentAnswer}
+                locked={locked}
                 onChange={(ans) => handleAnswerChange(currentQ.id, ans)}
               />
             </div>
@@ -628,6 +851,7 @@ export function ExamRunnerPage() {
             <button
               type="button"
               onClick={handleToggleMark}
+              disabled={locked}
               aria-pressed={isMarked}
               className={[
                 btn,
@@ -651,6 +875,7 @@ export function ExamRunnerPage() {
               <button
                 type="button"
                 onClick={openSubmit}
+                disabled={locked}
                 className={`${btn} order-3 flex-1 border-green-600 bg-green-600 text-white hover:bg-green-700 md:flex-none dark:border-green-700 dark:bg-green-700 dark:hover:bg-green-600`}
               >
                 Submit
@@ -669,7 +894,8 @@ export function ExamRunnerPage() {
             <button
               type="button"
               onClick={openSubmit}
-              className="w-full rounded-xl bg-green-600 py-2.5 text-xs font-semibold text-white hover:bg-green-700 transition-colors dark:bg-green-700 dark:hover:bg-green-600"
+              disabled={locked}
+              className="w-full rounded-xl bg-green-600 py-2.5 text-xs font-semibold text-white hover:bg-green-700 transition-colors disabled:opacity-50 dark:bg-green-700 dark:hover:bg-green-600"
             >
               Submit Exam
             </button>
@@ -688,33 +914,33 @@ export function ExamRunnerPage() {
         onGo={goTo}
       />
 
-      {/* Submit modal */}
-      {showSubmit && (
+      {showSubmit && phase === 'exam' && (
         <SubmitModal
-          questions={questions}
-          responses={responses}
-          markedIds={markedIds}
+          answered={summary.answered}
+          marked={summary.marked}
+          total={summary.total}
+          unsaved={unsavedCount}
           submitting={submitting}
+          error={submitError}
           onConfirm={handleConfirmSubmit}
+          onRetrySave={() => outboxRef.current?.retryNow()}
           onCancel={() => setShowSubmit(false)}
         />
       )}
-    </div>
-  );
-}
 
-function SaveIndicator({ state }: { state: 'idle' | 'saving' | 'saved' | 'retrying' }) {
-  if (state === 'idle') return null;
-  const text = { saving: 'Saving…', saved: '✓ All answers saved', retrying: 'Not saved yet — retrying…' }[state];
-  const color =
-    state === 'retrying'
-      ? 'text-amber-600 dark:text-amber-400'
-      : state === 'saved'
-        ? 'text-green-600 dark:text-green-400'
-        : 'text-slate-400 dark:text-slate-500';
-  return (
-    <p className={`text-[11px] leading-tight ${color}`} aria-live="polite">
-      {text}
-    </p>
+      {phase === 'time-up' && (
+        <TimeUpOverlay
+          message={timeUpMessage}
+          failed={timeUpFailed}
+          onRetry={() => {
+            // Restart the finishing loop.
+            setTimeUpFailed(false);
+            setPhase('exam');
+            phaseRef.current = 'exam';
+            void finishRef.current();
+          }}
+        />
+      )}
+    </div>
   );
 }

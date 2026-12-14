@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import * as TestsService from './tests.service';
+import * as AttemptsService from '../attempts/attempts.service';
 
 export async function generateTest(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -149,6 +150,21 @@ export async function getTestAnalytics(
   try {
     const data = await TestsService.getTestAnalytics(req.params.testId, req.user!.userId);
     res.json(data);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function extendAttempt(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { userId } = req.user!;
+    const result = await AttemptsService.extendAttempt(
+      userId,
+      req.params.testId,
+      req.params.attemptId,
+      req.body.minutes,
+    );
+    res.json(result);
   } catch (err) {
     next(err);
   }
