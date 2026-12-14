@@ -11,8 +11,11 @@ import type { TestWithQuestionsDto, TestOptionSnapshot, CorrectAnswerSnapshot } 
 export interface PaperSummaryDto {
   id: string;
   name: string;
-  subjectId: string;
-  subjectName: string;
+  /** Null for papers uploaded with sections. */
+  subjectId: string | null;
+  subjectName: string | null;
+  /** Section names in question order; empty for older single-subject papers. */
+  sections: string[];
   questionCount: number;
   pictureQuestions: number;
   // Picture questions not yet filled in from Telegram.
@@ -28,13 +31,20 @@ const isUnfilled = (q: SlotFields) => q.imageRequired && (!q.questionImageUrl ||
 const pendingNumbers = (questions: (SlotFields & { number: number })[]) =>
   questions.filter(isUnfilled).map((q) => q.number);
 
+/** Distinct section names in question order. */
+export function sectionNames(questions: { section: string | null }[]): string[] {
+  const names: string[] = [];
+  for (const q of questions) if (q.section && !names.includes(q.section)) names.push(q.section);
+  return names;
+}
+
 export async function listPapers(teacherId: string): Promise<PaperSummaryDto[]> {
   const papers = await prisma.paper.findMany({
     where: { teacherId },
     include: {
       subject: { select: { name: true } },
       questions: {
-        select: { number: true, imageRequired: true, questionImageUrl: true, questionType: true },
+        select: { number: true, imageRequired: true, questionImageUrl: true, questionType: true, section: true },
         orderBy: { number: 'asc' },
       },
     },
@@ -44,7 +54,8 @@ export async function listPapers(teacherId: string): Promise<PaperSummaryDto[]> 
     id: p.id,
     name: p.name,
     subjectId: p.subjectId,
-    subjectName: p.subject.name,
+    subjectName: p.subject?.name ?? null,
+    sections: sectionNames(p.questions),
     questionCount: p.questions.length,
     pictureQuestions: p.questions.filter((q) => q.imageRequired).length,
     pendingImages: pendingNumbers(p.questions),
@@ -105,6 +116,7 @@ export async function createTestFromPaper(
         optionsJson: q.optionsJson as Prisma.InputJsonValue,
         correctAnswerJson: q.correctAnswerJson as Prisma.InputJsonValue,
         position: index + 1,
+        section: q.section,
       })),
     });
     return created;
@@ -126,11 +138,11 @@ export interface ImportResult {
 
 export async function importPaper(params: {
   teacherId: string;
-  subjectId: string;
   paper: ParsedPaper;
   replace: boolean;
 }): Promise<ImportResult> {
-  const { teacherId, subjectId, paper, replace } = params;
+  // Uploaded papers have no subject: their questions carry section names.
+  const { teacherId, paper, replace } = params;
   const rows = toPaperQuestionRows(paper.questions, randomUUID);
 
   return prisma.$transaction(async (tx) => {
@@ -151,10 +163,10 @@ export async function importPaper(params: {
     let paperId: string;
     if (existing) {
       await tx.paperQuestion.deleteMany({ where: { paperId: existing.id } });
-      await tx.paper.update({ where: { id: existing.id }, data: { subjectId } });
+      await tx.paper.update({ where: { id: existing.id }, data: { subjectId: null } });
       paperId = existing.id;
     } else {
-      paperId = (await tx.paper.create({ data: { teacherId, subjectId, name: paper.name } })).id;
+      paperId = (await tx.paper.create({ data: { teacherId, subjectId: null, name: paper.name } })).id;
     }
 
     const keptPictures: number[] = [];
@@ -166,6 +178,7 @@ export async function importPaper(params: {
           return {
             paperId,
             number: r.number,
+            section: r.section,
             imageRequired: true,
             questionType: old.questionType,
             questionImageUrl: old.questionImageUrl,
@@ -176,6 +189,7 @@ export async function importPaper(params: {
         return {
           paperId,
           number: r.number,
+          section: r.section,
           imageRequired: r.imageRequired,
           questionType: r.questionType,
           questionText: r.questionText,

@@ -1,4 +1,4 @@
-import type { CorrectAnswerSnapshot, SelectedAnswer } from '@scientia/types';
+import type { CorrectAnswerSnapshot, SectionScoreDto, SelectedAnswer } from '@scientia/types';
 
 export interface MarkingScheme {
   marksCorrect: number;
@@ -84,4 +84,37 @@ export function computeScore(
   }
 
   return { totalScore, correctCount, wrongCount, unattemptedCount };
+}
+
+/**
+ * Splits a result by section with the same rules as the total, so the
+ * sections always add up to it. Returns [] unless there are 2+ sections:
+ * one section would only repeat the total.
+ */
+export function computeSectionScores(
+  questions: Array<{
+    section: string | null;
+    questionType: 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'INTEGER';
+    selected: SelectedAnswer | null;
+    correct: CorrectAnswerSnapshot;
+  }>,
+  scheme: MarkingScheme = DEFAULT_SCHEME,
+): SectionScoreDto[] {
+  const bySection = new Map<string, SectionScoreDto>();
+  for (const q of questions) {
+    if (!q.section) continue;
+    let sec = bySection.get(q.section);
+    if (!sec) {
+      sec = { name: q.section, questionCount: 0, score: 0, maxScore: 0, correct: 0, wrong: 0, unattempted: 0 };
+      bySection.set(q.section, sec);
+    }
+    const { isCorrect, points } = scoreResponse(q.questionType, q.selected, q.correct, scheme);
+    sec.questionCount++;
+    sec.maxScore += scheme.marksCorrect;
+    sec.score += points;
+    if (isCorrect === null) sec.unattempted++;
+    else if (isCorrect) sec.correct++;
+    else sec.wrong++;
+  }
+  return bySection.size >= 2 ? [...bySection.values()] : [];
 }

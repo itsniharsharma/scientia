@@ -272,7 +272,7 @@ function CreateQuestionModal({
   onCreated,
 }: {
   testId: string;
-  subjectId: string;
+  subjectId: string | null;
   onClose: () => void;
   onCreated: () => void;
 }) {

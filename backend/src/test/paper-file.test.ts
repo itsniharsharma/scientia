@@ -9,7 +9,9 @@ import {
   type ParsedQuestion,
 } from '../modules/papers/paper-file';
 
-const base = (questions: unknown[]) => ({ name: 'Hydrocarbons #01', subject: 'Chemistry', questions });
+const base = (questions: unknown[]) => ({ name: 'Hydrocarbons #01', sections: ['Chemistry'], questions });
+const numbered = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ number: i + 1, type: 'INTEGER', text: 'q', answer: 1 }));
 const four = ['CH₄', 'C₂H₆', 'C₃H₈', 'C₄H₁₀'];
 
 function problems(json: unknown): string[] {
@@ -69,7 +71,7 @@ describe('parsePaperFile', () => {
 
   it('keeps nothing of a picture question but its number', () => {
     const paper = parsePaperFile(base([{ number: 4, image: true }]));
-    expect(paper.questions).toEqual([{ number: 4, imageRequired: true }]);
+    expect(paper.questions).toEqual([{ number: 4, imageRequired: true, section: 'Chemistry' }]);
   });
 
   it('refuses a picture question that carries a type, answer or text', () => {
@@ -118,6 +120,55 @@ describe('parsePaperFile', () => {
   });
 });
 
+describe('sections', () => {
+  it('splits questions in number order; the last section takes the rest', () => {
+    const questions = numbered(10).reverse();
+    const paper = parsePaperFile({
+      name: 'NEET Mock',
+      sections: [{ name: 'Physics', count: 3 }, { name: 'Chemistry', count: 3 }, { name: 'Biology' }],
+      questions,
+    });
+    expect(paper.sections).toEqual([
+      { name: 'Physics', from: 1, to: 3, count: 3 },
+      { name: 'Chemistry', from: 4, to: 6, count: 3 },
+      { name: 'Biology', from: 7, to: 10, count: 4 },
+    ]);
+    expect(paper.questions.map((q) => q.section)).toEqual([
+      'Physics', 'Physics', 'Physics', 'Chemistry', 'Chemistry', 'Chemistry', 'Biology', 'Biology', 'Biology', 'Biology',
+    ]);
+    // The rows saved for the paper carry the section too.
+    expect(toPaperQuestionRows(paper.questions, makeId).map((r) => r.section)[6]).toBe('Biology');
+  });
+
+  it('a single-subject paper is one section, with or without a count', () => {
+    expect(parsePaperFile({ name: 'P', sections: ['Chemistry'], questions: numbered(4) }).sections).toEqual([
+      { name: 'Chemistry', from: 1, to: 4, count: 4 },
+    ]);
+    expect(parsePaperFile({ name: 'P', sections: [{ name: 'Chemistry', count: 4 }], questions: numbered(4) }).sections).toHaveLength(1);
+  });
+
+  it('refuses sections that do not fit the questions', () => {
+    const file = (sections: unknown[]) => ({ name: 'P', sections, questions: numbered(10) });
+    expect(problems(file([{ name: 'Physics' }, { name: 'Chemistry' }]))).toEqual([
+      'sections: "Physics" needs a "count" — only the last section may leave it out',
+    ]);
+    expect(problems(file([{ name: 'Physics', count: 4 }, { name: 'Chemistry', count: 5 }]))).toEqual([
+      'sections: counts add up to 9 but the paper has 10 questions',
+    ]);
+    expect(problems(file([{ name: 'Physics', count: 10 }, { name: 'Chemistry' }]))).toEqual([
+      'sections: the counts before "Chemistry" already cover 10 of 10 questions, leaving none for "Chemistry"',
+    ]);
+    expect(problems(file([{ name: 'Physics', count: 5 }, 'physics']))).toEqual([
+      'sections: "physics" is listed more than once',
+    ]);
+    expect(problems(file([])).length).toBe(1);
+  });
+
+  it('tells an old-format file to use sections instead of subject', () => {
+    expect(problems({ name: 'P', subject: 'Chemistry', questions: numbered(2) })[0]).toMatch(/no longer take "subject"/);
+  });
+});
+
 describe('toPaperQuestionRows', () => {
   it('builds the same snapshot shapes tests use, with 1-based positions', () => {
     const [choice, integer, picture] = toPaperQuestionRows(
@@ -144,6 +195,7 @@ describe('toPaperQuestionRows', () => {
     // A picture question is an empty slot: no type, options or answer.
     expect(picture).toEqual({
       number: 3,
+      section: 'Chemistry',
       imageRequired: true,
       questionType: null,
       questionText: null,

@@ -542,7 +542,9 @@ export function TestCreatePage() {
                 ...(paper
                   ? [
                       ['Uploaded test', paper.name],
-                      ['Subject', paper.subjectName],
+                      paper.sections?.length
+                        ? ['Sections', paper.sections.join(' · ')]
+                        : ['Subject', paper.subjectName ?? ''],
                       ['Questions', String(paper.questionCount)],
                     ]
                   : [
@@ -624,7 +626,7 @@ function UploadedTests({
                   {p.name}
                 </span>
                 <span className="shrink-0 text-xs text-ink-500 dark:text-ink-400">
-                  {p.subjectName} · {p.questionCount} questions
+                  {p.sections?.length ? p.sections.join(' · ') : p.subjectName} · {p.questionCount} questions
                 </span>
               </div>
               {waiting && (

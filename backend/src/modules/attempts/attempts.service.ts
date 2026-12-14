@@ -7,7 +7,7 @@ import {
 } from '../../shared/errors';
 import { getCached, invalidate, CACHE_KEYS, TTL } from '../../shared/cache';
 import { logger } from '../../shared/logger';
-import { scoreResponse, isAttempted, type MarkingScheme } from './score.service';
+import { scoreResponse, isAttempted, computeSectionScores, type MarkingScheme } from './score.service';
 import { resolveTestStatus } from '../tests/tests.utils';
 import {
   attemptDeadline,
@@ -102,6 +102,7 @@ function toExamQuestion(tq: TestForAttempt['testQuestions'][number]): ExamQuesti
       optionImageUrl: o.optionImageUrl,
       latexContent: o.latexContent ?? null,
     })),
+    section: tq.section,
   };
 }
 
@@ -134,7 +135,26 @@ async function buildAttemptWithDetails(
     responses: savedResponses.map(toResponseDto),
     serverNow: new Date().toISOString(),
     reviewAvailableAt: reviewOpensAt(test, await latestOverride(test.id)).toISOString(),
+    sections: attempt.status === 'IN_PROGRESS' ? [] : sectionScores(test, savedResponses),
   };
+}
+
+// Totals only, never the key itself: safe to send with the result.
+function sectionScores(
+  test: TestForAttempt,
+  responses: Prisma.ResponseGetPayload<Record<string, never>>[],
+) {
+  if (!test.testQuestions.some((tq) => tq.section)) return [];
+  const selected = new Map(responses.map((r) => [r.testQuestionId, r.selectedAnswerJson as SelectedAnswer | null]));
+  return computeSectionScores(
+    test.testQuestions.map((tq) => ({
+      section: tq.section,
+      questionType: tq.questionType as 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'INTEGER',
+      selected: selected.get(tq.id) ?? null,
+      correct: tq.correctAnswerJson as unknown as CorrectAnswerSnapshot,
+    })),
+    schemeOf(test),
+  );
 }
 
 // ─── Guards ───────────────────────────────────────────────────────────────────
@@ -597,6 +617,7 @@ export async function getAttemptReview(attemptId: string, studentId: string) {
       correctAnswer: correct,
       status,
       points,
+      section: tq.section,
     };
   });
 

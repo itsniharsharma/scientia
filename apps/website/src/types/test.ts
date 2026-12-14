@@ -25,6 +25,8 @@ export interface TestQuestionDto {
   optionsJson: TestOptionSnapshot[];
   correctAnswerJson: CorrectAnswerSnapshot;
   position: number;
+  /** Section of an uploaded paper ("Physics"); null on other tests. */
+  section: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -33,7 +35,8 @@ export interface TestDto {
   id: string;
   name: string;
   teacherId: string;
-  subjectId: string;
+  /** Null for a test made from an uploaded paper (it has sections instead). */
+  subjectId: string | null;
   batchId: string | null;
   batchName: string | null;
   durationMinutes: number;
@@ -141,8 +144,11 @@ export interface TestAnalyticsDto {
 export interface PaperSummaryDto {
   id: string;
   name: string;
-  subjectId: string;
-  subjectName: string;
+  /** Null for papers uploaded with sections. */
+  subjectId: string | null;
+  subjectName: string | null;
+  /** Section names in question order; empty for older single-subject papers. */
+  sections: string[];
   questionCount: number;
   pictureQuestions: number;
   // Picture questions not yet added from Telegram.

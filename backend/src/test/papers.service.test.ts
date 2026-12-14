@@ -51,6 +51,7 @@ const question = (number: number, extra: Record<string, unknown> = {}) => ({
   imageRequired: false,
   optionsJson: [opt('a', 1, false), opt('b', 2, true)],
   correctAnswerJson: { type: 'choice', optionIds: ['b'] },
+  section: null,
   ...extra,
 });
 
@@ -72,7 +73,7 @@ describe('createTestFromPaper', () => {
   it('copies every question, in number order, into a DRAFT test', async () => {
     mock(prisma.paper.findUnique).mockResolvedValue({
       id: 'p1', teacherId: 't1', subjectId: 'chem',
-      questions: [question(1), filledSlot(2), question(5)],
+      questions: [question(1), filledSlot(2), question(5, { section: 'Biology' })],
     });
 
     const result = await createTestFromPaper('t1', 'p1', input);
@@ -91,6 +92,8 @@ describe('createTestFromPaper', () => {
       testId: 'test-1', originalQuestionId: null, questionImageUrl: 'https://img/2.webp',
       questionType: 'SINGLE_CHOICE', correctAnswerJson: { type: 'choice', optionIds: ['b'] },
     });
+    expect(rows[2].section).toBe('Biology');
+    expect(rows[0].section).toBeNull();
     expect(invalidate).toHaveBeenCalledWith('teacher:t1:tests');
     expect(result).toEqual({ id: 'test-1' });
   });
@@ -133,7 +136,7 @@ describe('createTestFromPaper', () => {
 describe('importPaper', () => {
   const paper = parsePaperFile({
     name: 'Hydrocarbons #01',
-    subject: 'Chemistry',
+    sections: [{ name: 'Physics', count: 1 }, 'Chemistry'],
     questions: [
       { number: 1, type: 'SINGLE_CHOICE', text: 'q1', options: ['a', 'b', 'c', 'd'], answer: 'B' },
       { number: 2, image: true },
@@ -148,31 +151,32 @@ describe('importPaper', () => {
 
   it('saves picture questions as empty slots — no type, no answer', async () => {
     tx.paper.findUnique.mockResolvedValue(null);
-    const result = await importPaper({ teacherId: 't1', subjectId: 'chem', paper, replace: false });
+    const result = await importPaper({ teacherId: 't1', paper, replace: false });
     expect(result).toEqual({ paperId: 'new-paper', replaced: false, keptPictures: [], pendingPictures: [2, 3] });
     const rows = tx.paperQuestion.createMany.mock.calls[0][0].data;
     expect(rows).toHaveLength(3);
+    expect(tx.paper.create).toHaveBeenCalledWith({ data: { teacherId: 't1', subjectId: null, name: 'Hydrocarbons #01' } });
     expect(rows[1]).toEqual({
-      paperId: 'new-paper', number: 2, imageRequired: true, questionType: null,
+      paperId: 'new-paper', number: 2, section: 'Chemistry', imageRequired: true, questionType: null,
       questionText: null, latexContent: null, optionsJson: undefined, correctAnswerJson: undefined,
     });
-    expect(rows[0]).toMatchObject({ number: 1, questionType: 'SINGLE_CHOICE', questionText: 'q1' });
+    expect(rows[0]).toMatchObject({ number: 1, section: 'Physics', questionType: 'SINGLE_CHOICE', questionText: 'q1' });
   });
 
   it('will not overwrite an existing paper unless asked', async () => {
     tx.paper.findUnique.mockResolvedValue({ id: 'old', questions: [] });
-    await expect(importPaper({ teacherId: 't1', subjectId: 'chem', paper, replace: false })).rejects.toBeInstanceOf(ConflictError);
+    await expect(importPaper({ teacherId: 't1', paper, replace: false })).rejects.toBeInstanceOf(ConflictError);
     expect(tx.paperQuestion.deleteMany).not.toHaveBeenCalled();
   });
 
   it('a corrected re-import keeps picture questions already added from Telegram', async () => {
     tx.paper.findUnique.mockResolvedValue({ id: 'old', questions: [filledSlot(2), emptySlot(3)] });
-    const result = await importPaper({ teacherId: 't1', subjectId: 'chem', paper, replace: true });
+    const result = await importPaper({ teacherId: 't1', paper, replace: true });
     expect(result).toEqual({ paperId: 'old', replaced: true, keptPictures: [2], pendingPictures: [3] });
     expect(tx.paperQuestion.deleteMany).toHaveBeenCalledWith({ where: { paperId: 'old' } });
     const rows = tx.paperQuestion.createMany.mock.calls[0][0].data;
     expect(rows[1]).toMatchObject({
-      number: 2, imageRequired: true, questionType: 'SINGLE_CHOICE',
+      number: 2, section: 'Chemistry', imageRequired: true, questionType: 'SINGLE_CHOICE',
       questionImageUrl: 'https://img/2.webp', correctAnswerJson: { type: 'choice', optionIds: ['b'] },
     });
     expect(rows[2]).toMatchObject({ number: 3, questionType: null });
@@ -188,11 +192,23 @@ describe('papers for the website and Telegram', () => {
         id: 'p1', name: 'P', subjectId: 'chem', subject: { name: 'Chemistry' }, createdAt: new Date('2026-11-30T00:00:00Z'),
         questions: [question(1), filledSlot(2), emptySlot(3)],
       },
+      {
+        id: 'p2', name: 'NEET', subjectId: null, subject: null, createdAt: new Date('2026-12-15T00:00:00Z'),
+        questions: [
+          { ...question(1), section: 'Physics' },
+          { ...question(2), section: 'Physics' },
+          { ...question(3), section: 'Biology' },
+        ],
+      },
     ]);
     expect(await listPapers('t1')).toEqual([
       {
-        id: 'p1', name: 'P', subjectId: 'chem', subjectName: 'Chemistry',
+        id: 'p1', name: 'P', subjectId: 'chem', subjectName: 'Chemistry', sections: [],
         questionCount: 3, pictureQuestions: 2, pendingImages: [3], createdAt: '2026-11-30T00:00:00.000Z',
+      },
+      {
+        id: 'p2', name: 'NEET', subjectId: null, subjectName: null, sections: ['Physics', 'Biology'],
+        questionCount: 3, pictureQuestions: 0, pendingImages: [], createdAt: '2026-12-15T00:00:00.000Z',
       },
     ]);
     expect(mock(prisma.paper.findMany).mock.calls[0][0].where).toEqual({ teacherId: 't1' });

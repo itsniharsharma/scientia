@@ -69,6 +69,19 @@ export interface ExamQuestionDto {
   latexContent: string | null;
   questionType: 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'INTEGER';
   optionsJson: ExamOptionDto[];
+  /** Section of an uploaded paper ("Physics"); null on other tests. */
+  section: string | null;
+}
+
+/** One section's result, for tests made from a paper with 2+ sections. */
+export interface SectionScoreDto {
+  name: string;
+  questionCount: number;
+  score: number;
+  maxScore: number;
+  correct: number;
+  wrong: number;
+  unattempted: number;
 }
 
 export interface AttemptWithDetailsDto extends AttemptDto {
@@ -79,6 +92,8 @@ export interface AttemptWithDetailsDto extends AttemptDto {
   serverNow: string;
   /** When answers and solutions can be viewed: once the test is over for everyone. */
   reviewAvailableAt: string;
+  /** Per-section result once submitted; empty unless the test has 2+ sections. */
+  sections: SectionScoreDto[];
 }
 
 export interface ScheduledTestDto {
@@ -139,6 +154,8 @@ export interface ReviewQuestion {
   status: 'correct' | 'partial' | 'wrong' | 'skipped';
   /** Marks this answer earned under the test's scheme. */
   points: number;
+  /** Section of an uploaded paper; null on other tests. */
+  section: string | null;
 }
 
 export interface AttemptReviewDto {

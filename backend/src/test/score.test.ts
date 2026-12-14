@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scoreResponse, computeScore } from '../modules/attempts/score.service';
+import { scoreResponse, computeScore, computeSectionScores } from '../modules/attempts/score.service';
 
 describe('scoreResponse', () => {
   it('scores a correct single-choice answer', () => {
@@ -118,5 +118,43 @@ describe('marking scheme', () => {
 
   it('gives no partial credit when the test has partial marking off', () => {
     expect(scoreResponse('MULTI_CHOICE', { type: 'choice', optionIds: ['a'] }, multi, { ...scheme, multiPartial: false }).points).toBe(-2);
+  });
+});
+
+describe('computeSectionScores', () => {
+  const choice = (correct: string, picked: string[] | null, section: string | null) => ({
+    section,
+    questionType: 'SINGLE_CHOICE' as const,
+    correct: { type: 'choice' as const, optionIds: [correct] },
+    selected: picked === null ? null : { type: 'choice' as const, optionIds: picked },
+  });
+
+  it('splits the result by section, adding up to the total', () => {
+    const qs = [
+      choice('a', ['a'], 'Physics'),
+      choice('a', ['b'], 'Physics'),
+      choice('a', null, 'Physics'),
+      choice('a', ['a'], 'Chemistry'),
+      choice('a', ['a'], 'Chemistry'),
+    ];
+    const sections = computeSectionScores(qs);
+    expect(sections).toEqual([
+      { name: 'Physics', questionCount: 3, score: 3, maxScore: 12, correct: 1, wrong: 1, unattempted: 1 },
+      { name: 'Chemistry', questionCount: 2, score: 8, maxScore: 8, correct: 2, wrong: 0, unattempted: 0 },
+    ]);
+    expect(sections.reduce((t, s) => t + s.score, 0)).toBe(computeScore(qs).totalScore);
+  });
+
+  it('uses the test’s marking scheme', () => {
+    const [phy] = computeSectionScores(
+      [choice('a', ['b'], 'Physics'), choice('a', ['a'], 'Biology')],
+      { marksCorrect: 3, marksWrong: -2, multiPartial: false },
+    );
+    expect(phy).toMatchObject({ score: -2, maxScore: 3, wrong: 1 });
+  });
+
+  it('returns nothing for one section or older tests without sections', () => {
+    expect(computeSectionScores([choice('a', ['a'], 'Chemistry'), choice('a', null, 'Chemistry')])).toEqual([]);
+    expect(computeSectionScores([choice('a', ['a'], null), choice('a', null, null)])).toEqual([]);
   });
 });

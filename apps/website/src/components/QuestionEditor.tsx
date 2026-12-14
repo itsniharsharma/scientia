@@ -44,7 +44,8 @@ const defaultOption = {
 
 interface QuestionEditorProps {
   testId: string;
-  subjectId: string;
+  /** Null on a test made from an uploaded paper: such questions can't go to the bank. */
+  subjectId: string | null;
   onCancel: () => void;
   onCreated: () => void;
 }
@@ -83,7 +84,7 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
   // Chapter → topic cascade (only fetched when publishing is on)
   const { data: chapters = [] } = useQuery({
     queryKey: ['chapters', subjectId],
-    queryFn: () => fetchChaptersBySubject(subjectId),
+    queryFn: () => fetchChaptersBySubject(subjectId!),
     enabled: publishToBank && !!subjectId,
   });
 
@@ -423,7 +424,8 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
         </div>
       )}
 
-      {/* Publish to Question Bank toggle */}
+      {/* Publish to Question Bank toggle (bank questions need a subject) */}
+      {subjectId && (
       <label className="flex cursor-pointer items-start gap-3">
         <div className="mt-0.5">
           <input
@@ -446,6 +448,7 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
           </p>
         </div>
       </label>
+      )}
 
       {/* Topic picker — only when publishing */}
       {publishToBank && (
@@ -521,6 +524,7 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
         >
           Create For This Test Only
         </button>
+        {subjectId && (
         <button
           type="button"
           onClick={createAndPublish}
@@ -529,6 +533,7 @@ export function QuestionEditor({ testId, subjectId, onCancel, onCreated }: Quest
         >
           Create &amp; Publish To Question Bank
         </button>
+        )}
       </div>
     </form>
   );

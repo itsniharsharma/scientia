@@ -10,6 +10,9 @@
  * already filled from Telegram for the same question numbers. Tests already created from the
  * old version are unaffected (they hold their own copy).
  *
+ * The paper has no subject: its "sections" (e.g. Physics, Chemistry, Biology)
+ * split the questions in order, and results are scored per section.
+ *
  * Picture questions ("image": true) are saved as empty numbered slots — no
  * type, no answer — and filled entirely from Telegram with /paper.
  */
@@ -65,14 +68,10 @@ async function main() {
   const teacher = await prisma.teacher.findUnique({ where: { username: args.teacher }, select: { id: true, username: true } });
   if (!teacher) throw new Error(`No teacher with username "${args.teacher}"`);
 
-  const subjects = await prisma.subject.findMany({ select: { id: true, name: true } });
-  const subject = subjects.find((s) => s.name.toLowerCase() === paper.subject.toLowerCase());
-  if (!subject) {
-    throw new Error(`No subject named "${paper.subject}". Subjects: ${subjects.map((s) => s.name).join(', ')}`);
-  }
-
   const images = paper.questions.filter((q) => q.imageRequired).map((q) => q.number);
-  console.log(`"${paper.name}" — ${subject.name}, ${paper.questions.length} questions, for ${teacher.username}`);
+  const sections = paper.sections.map((s) => `${s.name} Q${s.from}–${s.to} (${s.count})`).join(' · ');
+  console.log(`"${paper.name}" — ${paper.questions.length} questions, for ${teacher.username}`);
+  console.log(`Sections: ${sections}`);
   console.log(paper.questions.map(describe).join('\n'));
   console.log(images.length ? `Picture questions (add from Telegram with /paper): ${images.map((n) => `Q${n}`).join(', ')}` : 'No picture questions.');
 
@@ -81,7 +80,7 @@ async function main() {
     return;
   }
 
-  const result = await importPaper({ teacherId: teacher.id, subjectId: subject.id, paper, replace: args.replace });
+  const result = await importPaper({ teacherId: teacher.id, paper, replace: args.replace });
   console.log(`\n${result.replaced ? 'Replaced' : 'Imported'} paper ${result.paperId}.`);
   if (result.keptPictures.length) console.log(`Kept picture questions already added: ${result.keptPictures.map((n) => `Q${n}`).join(', ')}.`);
   if (result.pendingPictures.length) console.log(`Add from Telegram (/paper): ${result.pendingPictures.map((n) => `Q${n}`).join(', ')}.`);

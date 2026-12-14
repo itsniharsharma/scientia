@@ -24,6 +24,8 @@ export interface TestQuestionDto {
   optionsJson: TestOptionSnapshot[];
   correctAnswerJson: CorrectAnswerSnapshot;
   position: number;
+  /** Section of an uploaded paper ("Physics"); null on other tests. */
+  section: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -32,7 +34,8 @@ export interface TestDto {
   id: string;
   name: string;
   teacherId: string;
-  subjectId: string;
+  /** Null for a test made from an uploaded paper (it has sections instead). */
+  subjectId: string | null;
   batchId: string | null;
   batchName: string | null;
   durationMinutes: number;

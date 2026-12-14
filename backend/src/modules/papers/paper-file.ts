@@ -5,8 +5,12 @@
 // pure so the checks that guard against transcription mistakes are testable.
 //
 // {
-//   "name": "Hydrocarbons #01",           // shown to teachers; unique per teacher
-//   "subject": "Chemistry",               // an existing subject's name
+//   "name": "NEET Mock 04",               // shown to teachers; unique per teacher
+//   "sections": [                         // in question order
+//     { "name": "Physics", "count": 45 },  // Q1–45
+//     { "name": "Chemistry", "count": 45 },// Q46–90
+//     { "name": "Biology" }                // the rest (last count optional)
+//   ],
 //   "questions": [
 //     { "number": 1, "type": "SINGLE_CHOICE", "text": "Which …?",
 //       "options": ["CH₄", "C₂H₆", { "latex": "\\ce{C3H8}" }, "C₄H₁₀"], "answer": "B" },
@@ -20,6 +24,9 @@
 // table. Nothing of it is transcribed, not even its answer: it is saved as an
 // empty slot holding only its number, and the teacher fills it entirely from
 // Telegram (/paper) with the photo, question type and answer.
+//
+// A paper has no subject: its "sections" split the questions, in number
+// order. A single-subject paper is one section: "sections": ["Chemistry"].
 //
 // Answers: a letter or letters ("B", "AC", "a, c"), 1-based option numbers
 // (2, [1, 3], "13"), or an integer for INTEGER questions.
@@ -59,17 +66,29 @@ const questionSchema = z
   })
   .strict();
 
+const sectionSchema = z.union([
+  z.string().trim().min(1).max(40),
+  z
+    .object({
+      name: z.string().trim().min(1).max(40),
+      count: z.number().int().min(1).optional(),
+    })
+    .strict(),
+]);
+
+const MAX_SECTIONS = 6;
+
 export const paperFileSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
-    subject: z.string().trim().min(1),
+    sections: z.array(sectionSchema).min(1).max(MAX_SECTIONS),
     questions: z.array(questionSchema).min(1).max(200),
   })
   .strict();
 
 export type PaperFile = z.infer<typeof paperFileSchema>;
 
-export type ParsedQuestion =
+export type ParsedQuestion = { section: string } & (
   | {
       number: number;
       imageRequired: false;
@@ -84,11 +103,20 @@ export type ParsedQuestion =
       // A picture question: an empty slot, filled from Telegram.
       number: number;
       imageRequired: true;
-    };
+    }
+);
+
+export interface PaperSection {
+  name: string;
+  /** First and last question number in this section. */
+  from: number;
+  to: number;
+  count: number;
+}
 
 export interface ParsedPaper {
   name: string;
-  subject: string;
+  sections: PaperSection[];
   questions: ParsedQuestion[];
 }
 
@@ -118,6 +146,13 @@ export function parseChoiceAnswer(raw: string | number | (string | number)[]): n
 }
 
 export function parsePaperFile(json: unknown): ParsedPaper {
+  if (json && typeof json === 'object' && 'subject' in json) {
+    throw new PaperFileError([
+      'Papers no longer take "subject". List the sections in order instead, e.g. ' +
+        '"sections": [{ "name": "Physics", "count": 45 }, { "name": "Chemistry" }] ' +
+        'or "sections": ["Chemistry"] for a single-subject paper.',
+    ]);
+  }
   const result = paperFileSchema.safeParse(json);
   if (!result.success) {
     throw new PaperFileError(
@@ -144,7 +179,7 @@ export function parsePaperFile(json: unknown): ParsedPaper {
         problems.push(`${at}: a picture question takes only "number" and "image" — its type and answer are set in Telegram`);
         continue;
       }
-      questions.push({ number: q.number, imageRequired: true });
+      questions.push({ number: q.number, imageRequired: true, section: '' });
       continue;
     }
 
@@ -174,6 +209,7 @@ export function parsePaperFile(json: unknown): ParsedPaper {
         imageRequired: false,
         options: [],
         answer: q.answer,
+        section: '',
       });
       continue;
     }
@@ -215,13 +251,59 @@ export function parsePaperFile(json: unknown): ParsedPaper {
       imageRequired: false,
       options,
       answer: correct,
+      section: '',
     });
   }
+
+  const declared = file.sections.map((sec) => (typeof sec === 'string' ? { name: sec } : sec));
+  const sectionProblems = checkSections(declared, file.questions.length);
+  problems.push(...sectionProblems);
 
   if (problems.length > 0) throw new PaperFileError(problems);
 
   questions.sort((a, b) => a.number - b.number);
-  return { name: file.name, subject: file.subject, questions };
+  const sections: PaperSection[] = [];
+  let start = 0;
+  declared.forEach((sec, i) => {
+    const count = i === declared.length - 1 ? questions.length - start : sec.count!;
+    const slice = questions.slice(start, start + count);
+    for (const q of slice) q.section = sec.name;
+    sections.push({ name: sec.name, from: slice[0].number, to: slice[slice.length - 1].number, count });
+    start += count;
+  });
+  return { name: file.name, sections, questions };
+}
+
+// Sections split the questions in number order: every section but the last
+// needs a count, and the last takes whatever is left (or must match exactly).
+function checkSections(sections: { name: string; count?: number }[], total: number): string[] {
+  const problems: string[] = [];
+  const names = new Set<string>();
+  for (const sec of sections) {
+    const key = sec.name.toLowerCase();
+    if (names.has(key)) problems.push(`sections: "${sec.name}" is listed more than once`);
+    names.add(key);
+  }
+  const head = sections.slice(0, -1);
+  const missing = head.filter((sec) => sec.count === undefined);
+  if (missing.length > 0) {
+    problems.push(
+      `sections: ${missing.map((sec) => `"${sec.name}"`).join(', ')} need${missing.length === 1 ? 's' : ''} a "count" — only the last section may leave it out`,
+    );
+    return problems;
+  }
+  const headTotal = head.reduce((sum, sec) => sum + sec.count!, 0);
+  const last = sections[sections.length - 1];
+  if (last.count !== undefined) {
+    if (headTotal + last.count !== total) {
+      problems.push(`sections: counts add up to ${headTotal + last.count} but the paper has ${total} questions`);
+    }
+  } else if (headTotal >= total) {
+    problems.push(
+      `sections: the counts before "${last.name}" already cover ${headTotal} of ${total} questions, leaving none for "${last.name}"`,
+    );
+  }
+  return problems;
 }
 
 function describePath(json: unknown, path: (string | number)[]): string {
@@ -239,6 +321,7 @@ type ChoiceOrInteger = 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'INTEGER';
 
 export interface PaperQuestionRow {
   number: number;
+  section: string;
   imageRequired: boolean;
   // null only on an unfilled picture-question slot
   questionType: ChoiceOrInteger | null;
@@ -282,6 +365,7 @@ export function toPaperQuestionRows(questions: ParsedQuestion[], makeId: () => s
     if (q.imageRequired) {
       return {
         number: q.number,
+        section: q.section,
         imageRequired: true,
         questionType: null,
         questionText: null,
@@ -296,6 +380,7 @@ export function toPaperQuestionRows(questions: ParsedQuestion[], makeId: () => s
         : choiceContent(q.questionType, q.options, q.answer as number[], makeId);
     return {
       number: q.number,
+      section: q.section,
       imageRequired: false,
       questionText: q.questionText,
       latexContent: q.latexContent,

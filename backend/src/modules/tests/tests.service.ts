@@ -76,6 +76,7 @@ function toTestQuestionDto(tq: TQ): TestQuestionDto {
     optionsJson: tq.optionsJson as unknown as TestOptionSnapshot[],
     correctAnswerJson: tq.correctAnswerJson as unknown as CorrectAnswerSnapshot,
     position: tq.position,
+    section: tq.section,
     createdAt: tq.createdAt.toISOString(),
     updatedAt: tq.updatedAt.toISOString(),
   };
@@ -594,7 +595,8 @@ export async function getReplacementPool(testId: string, teacherId: string) {
     where: {
       status: 'PUBLISHED',
       id: { notIn: usedIds },
-      topic: { chapter: { subjectId: test.subjectId } },
+      // A paper test has no subject: offer questions from every subject.
+      ...(test.subjectId ? { topic: { chapter: { subjectId: test.subjectId } } } : {}),
     },
     include: { options: { orderBy: { position: 'asc' } } },
     orderBy: [{ appearanceCount: 'asc' }, { createdAt: 'asc' }],

@@ -5,6 +5,8 @@ import { getAttempt } from '../../lib/attempts.api';
 import { ROUTES } from '../../routes';
 import { Icon } from '../../components/ui/Icon';
 import { EmptyState, LoadingState } from '../../components/ui/EmptyState';
+import { AnswerPie, PIE_SLICES, sharePercents, type PieCounts } from '../../components/student/AnswerPie';
+import type { SectionScoreDto } from '../../types/attempt';
 
 export function ResultPage() {
   const { attemptId } = useParams<{ attemptId: string }>();
@@ -67,7 +69,9 @@ export function ResultPage() {
   const accuracy = correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 100) : null;
   const submittedAt = new Date(attempt.submittedAt!);
   const minutesTaken = Math.max(1, Math.round((submittedAt.getTime() - Date.parse(attempt.startedAt)) / 60_000));
-  const pct = (n: number) => (total > 0 ? `${(n / total) * 100}%` : '0%');
+  const counts: PieCounts = { correct, wrong, unattempted };
+  const sections = attempt.sections ?? [];
+  const shares = sharePercents(counts);
 
   const tone =
     percentage >= 70
@@ -105,22 +109,33 @@ export function ResultPage() {
         </div>
 
         <dl className="grid grid-cols-2 border-t border-ink-100 sm:grid-cols-4 dark:border-ink-800">
-          <Stat label="Correct" value={correct} sub={`+${correctPoints} marks`} dot="bg-brand-500" />
-          <Stat label="Wrong" value={wrong} sub={`${otherPoints > 0 ? '+' : otherPoints < 0 ? '−' : ''}${Math.abs(otherPoints)} marks`} dot="bg-red-400" />
-          <Stat label="Not answered" value={unattempted} sub="0 marks" dot="bg-ink-300 dark:bg-ink-600" />
+          <Stat label="Correct" value={correct} sub={`+${correctPoints} marks`} dot={PIE_SLICES[0].dot} />
+          <Stat label="Wrong" value={wrong} sub={`${otherPoints > 0 ? '+' : otherPoints < 0 ? '−' : ''}${Math.abs(otherPoints)} marks`} dot={PIE_SLICES[1].dot} />
+          <Stat label="Not answered" value={unattempted} sub="0 marks" dot={PIE_SLICES[2].dot} />
           <Stat label="Accuracy" value={accuracy === null ? '—' : `${accuracy}%`} sub={`${minutesTaken} of ${attempt.test.durationMinutes} min used`} />
         </dl>
 
         <div className="border-t border-ink-100 px-5 py-5 sm:px-8 dark:border-ink-800">
-          <div className="flex h-2.5 overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800" aria-hidden="true">
-            <div className="bg-brand-500" style={{ width: pct(correct) }} />
-            <div className="bg-red-400" style={{ width: pct(wrong) }} />
-          </div>
-          <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">
-            {correct} correct, {wrong} wrong and {unattempted} not answered, out of {total} questions
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+            Your {total} questions
           </p>
+          <div className="mt-4 flex items-center gap-5 sm:gap-10">
+            <AnswerPie counts={counts} size={116} />
+            <ul className="min-w-0 flex-1 space-y-2.5 sm:max-w-xs">
+              {PIE_SLICES.map((s) => (
+                <li key={s.key} className="flex items-center gap-2.5 text-sm">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${s.dot}`} />
+                  <span className="flex-1 whitespace-nowrap text-ink-700 dark:text-ink-300">{s.label}</span>
+                  <span className="tabular font-semibold text-ink-900 dark:text-white">{counts[s.key]}</span>
+                  <span className="tabular w-9 text-right text-ink-500 dark:text-ink-400">{shares[s.key]}%</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
+
+      {sections.length > 1 && <SectionBreakdown sections={sections} />}
 
       <div className="mt-4 card flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div>
@@ -136,7 +151,7 @@ export function ResultPage() {
             See answers and solutions <Icon name="arrowRight" size={16} />
           </Link>
         ) : (
-          <span className="badge badge-gray shrink-0">
+          <span className="badge badge-gray shrink-0 self-start sm:self-auto">
             <Icon name="clock" size={14} /> Locked
           </span>
         )}
@@ -147,6 +162,49 @@ export function ResultPage() {
         <Link to={ROUTES.STUDENT_TESTS} className="btn btn-ghost">All tests</Link>
       </div>
     </div>
+  );
+}
+
+function SectionBreakdown({ sections }: { sections: SectionScoreDto[] }) {
+  return (
+    <section className="mt-4 card overflow-hidden" aria-labelledby="by-section">
+      <div className="flex items-baseline justify-between px-5 pt-5 sm:px-8">
+        <h2 id="by-section" className="font-display text-[15px] font-bold text-ink-900 dark:text-white">
+          By section
+        </h2>
+        <span className="text-xs text-ink-500 dark:text-ink-400">Marks · accuracy</span>
+      </div>
+      <ul className="mt-3 divide-y divide-ink-100 dark:divide-ink-800">
+        {sections.map((s) => {
+          const accuracy = s.correct + s.wrong > 0 ? Math.round((s.correct / (s.correct + s.wrong)) * 100) : null;
+          return (
+            <li key={s.name} className="flex items-center gap-4 px-5 py-4 sm:px-8">
+              <AnswerPie
+                counts={{ correct: s.correct, wrong: s.wrong, unattempted: s.unattempted }}
+                size={52}
+                thickness={8}
+                interactive={false}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="truncate font-semibold text-ink-900 dark:text-white">{s.name}</p>
+                  <p className="tabular shrink-0 font-display text-lg font-bold text-ink-900 dark:text-white">
+                    {s.score}
+                    <span className="text-sm font-medium text-ink-500 dark:text-ink-400"> / {s.maxScore}</span>
+                  </p>
+                </div>
+                <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-ink-500 dark:text-ink-400">
+                  <p className="tabular truncate">
+                    {s.correct} correct · {s.wrong} wrong · {s.unattempted} not answered
+                  </p>
+                  <p className="tabular shrink-0">{accuracy === null ? '—' : `${accuracy}%`}</p>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
