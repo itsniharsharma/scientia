@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, memo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getAttempt, saveResponses, submitAttempt } from '../../lib/attempts.api';
 import { createRequestQueue } from '../../lib/requestQueue';
@@ -8,6 +8,8 @@ import type { AttemptWithDetailsDto, SelectedAnswer } from '../../types/attempt'
 import type { TestQuestionDto, TestOptionSnapshot } from '../../types/test';
 import { QuestionContent } from '../../components/QuestionContent';
 import { OptionContent } from '../../components/OptionContent';
+import { QuestionPalette, QuestionPaletteDrawer } from '../../components/exam/QuestionPalette';
+import { isAnswered, paletteStatus, summarisePalette } from '../../lib/questionPalette';
 
 // ─── Local-storage crash recovery ────────────────────────────────────────────
 
@@ -15,16 +17,21 @@ const lsKey = (id: string) => `exam_state_${id}`;
 
 interface LocalState {
   currentIndex: number;
-  visitedIds: string[];
   markedIds: string[];
 }
 
 function loadLocalState(attemptId: string): LocalState {
   try {
     const raw = localStorage.getItem(lsKey(attemptId));
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<LocalState>;
+      return {
+        currentIndex: Number.isInteger(parsed.currentIndex) ? parsed.currentIndex! : 0,
+        markedIds: Array.isArray(parsed.markedIds) ? parsed.markedIds : [],
+      };
+    }
   } catch {}
-  return { currentIndex: 0, visitedIds: [], markedIds: [] };
+  return { currentIndex: 0, markedIds: [] };
 }
 
 function saveLocalState(attemptId: string, state: LocalState) {
@@ -49,57 +56,6 @@ function formatTime(seconds: number): string {
   if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
-
-// ─── Answer helpers ───────────────────────────────────────────────────────────
-
-function isAttempted(ans: SelectedAnswer | null): boolean {
-  if (!ans) return false;
-  if (ans.type === 'integer') return ans.value !== null;
-  return ans.optionIds.length > 0;
-}
-
-// ─── Palette cell ─────────────────────────────────────────────────────────────
-
-type QuestionState = 'NOT_VISITED' | 'VISITED' | 'ANSWERED' | 'MARKED';
-
-function paletteClass(state: QuestionState, active: boolean): string {
-  const base =
-    'w-8 h-8 rounded-lg text-xs font-semibold flex items-center justify-center cursor-pointer transition-colors border';
-  if (active) return `${base} ring-2 ring-brand-700 ring-offset-1`;
-  switch (state) {
-    case 'ANSWERED':
-      return `${base} bg-green-500 text-white border-green-500`;
-    case 'MARKED':
-      return `${base} bg-orange-400 text-white border-orange-400`;
-    case 'VISITED':
-      return `${base} bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-900`;
-    default:
-      return `${base} bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700`;
-  }
-}
-
-const PaletteButton = memo(
-  ({
-    state,
-    active,
-    index,
-    onGo,
-  }: {
-    state: QuestionState;
-    active: boolean;
-    index: number;
-    onGo: (i: number) => void;
-  }) => (
-    <button
-      onClick={() => onGo(index)}
-      className={paletteClass(state, active)}
-      title={`Question ${index + 1}`}
-    >
-      {index + 1}
-    </button>
-  ),
-  (prev, next) => prev.state === next.state && prev.active === next.active,
-);
 
 // ─── Question renderer ────────────────────────────────────────────────────────
 
@@ -228,7 +184,7 @@ function SubmitModal({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const attempted = questions.filter((q) => isAttempted(responses.get(q.id) ?? null)).length;
+  const attempted = questions.filter((q) => isAnswered(responses.get(q.id))).length;
   const marked = questions.filter((q) => markedIds.has(q.id)).length;
   const notAttempted = questions.length - attempted;
 
@@ -296,8 +252,11 @@ export function ExamRunnerPage() {
   // Core exam state
   const [responses, setResponses] = useState<Map<string, SelectedAnswer | null>>(new Map());
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [visitedIds, setVisitedIds] = useState<Set<string>>(new Set());
   const [markedIds, setMarkedIds] = useState<Set<string>>(new Set());
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  // What the student sees about autosave: every answer is sent the moment it
+  // changes; 'retrying' means a save failed and will be resent.
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'retrying'>('idle');
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [showSubmit, setShowSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -305,6 +264,11 @@ export function ExamRunnerPage() {
   const autosaveTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pendingSaveRef = useRef<Set<string>>(new Set());
+  // Latest answers, for retries: a flush must resend the CURRENT answer, never
+  // one captured by an older render.
+  const responsesRef = useRef(responses);
+  responsesRef.current = responses;
+  const inFlightRef = useRef(0);
   // Every save request goes through this queue so they always land at the
   // server in the order they were made — prevents an in-flight request
   // carrying a stale answer from overwriting a newer one that finished first.
@@ -340,7 +304,6 @@ export function ExamRunnerPage() {
         setAttempt(data);
         setResponses(resMap);
         setCurrentIndex(Math.min(localState.currentIndex, data.questions.length - 1));
-        setVisitedIds(new Set(localState.visitedIds));
         setMarkedIds(new Set(localState.markedIds));
         setTimeRemaining(calcRemaining(data.test.scheduledAt, data.test.durationMinutes));
         setLoading(false);
@@ -369,6 +332,13 @@ export function ExamRunnerPage() {
     return () => clearInterval(countdownRef.current!);
   }, [attempt, loading]);
 
+  // ── A failed save is retried after 5 s, not left for the 30 s tick ──────────
+  useEffect(() => {
+    if (saveState !== 'retrying') return;
+    const t = setTimeout(() => flushPendingSaveRef.current(), 5_000);
+    return () => clearTimeout(t);
+  }, [saveState]);
+
   // ── 30-second autosave — started once, never restarted on answer changes ────
   useEffect(() => {
     if (!attempt || loading) return;
@@ -380,24 +350,11 @@ export function ExamRunnerPage() {
     return () => clearInterval(autosaveTimerRef.current!);
   }, [attempt, loading]);
 
-  // ── Persist local state on index/visited/marked changes ─────────────────────
+  // ── Persist local state on index/marked changes ─────────────────────────────
   useEffect(() => {
     if (!attemptId || loading) return;
-    saveLocalState(attemptId, {
-      currentIndex,
-      visitedIds: Array.from(visitedIds),
-      markedIds: Array.from(markedIds),
-    });
-  }, [currentIndex, visitedIds, markedIds, attemptId, loading]);
-
-  // ── Mark current question as visited ────────────────────────────────────────
-  useEffect(() => {
-    if (!attempt || loading) return;
-    const q = attempt.questions[currentIndex];
-    if (q && !visitedIds.has(q.id)) {
-      setVisitedIds((prev) => new Set([...prev, q.id]));
-    }
-  }, [currentIndex, attempt, loading]);
+    saveLocalState(attemptId, { currentIndex, markedIds: Array.from(markedIds) });
+  }, [currentIndex, markedIds, attemptId, loading]);
 
   // ─── Save queue ───────────────────────────────────────────────────────────────
   // Enqueues a save through the FIFO request queue so it only fires after every
@@ -408,12 +365,21 @@ export function ExamRunnerPage() {
     (payload: { testQuestionId: string; selectedAnswerJson: SelectedAnswer | null }[]) => {
       if (!attemptId || payload.length === 0) return saveQueueRef.current.settled();
       const ids = payload.map((p) => p.testQuestionId);
-      return saveQueueRef.current.enqueue(() =>
-        saveResponses(attemptId, payload).catch(() => {
+      inFlightRef.current++;
+      setSaveState('saving');
+      return saveQueueRef.current.enqueue(async () => {
+        try {
+          await saveResponses(attemptId, payload);
+        } catch {
           // Re-queue on failure so the next flush retries them
           ids.forEach((id) => pendingSaveRef.current.add(id));
-        }),
-      );
+        } finally {
+          inFlightRef.current--;
+          if (inFlightRef.current === 0) {
+            setSaveState(pendingSaveRef.current.size > 0 ? 'retrying' : 'saved');
+          }
+        }
+      });
     },
     [attemptId],
   );
@@ -429,11 +395,11 @@ export function ExamRunnerPage() {
 
     const payload = ids.map((qId) => ({
       testQuestionId: qId,
-      selectedAnswerJson: responses.get(qId) ?? null,
+      selectedAnswerJson: responsesRef.current.get(qId) ?? null,
     }));
 
     return enqueueSave(payload);
-  }, [enqueueSave, responses]);
+  }, [enqueueSave]);
 
   // Keep ref in sync so the stable autosave interval always calls the latest flush
   flushPendingSaveRef.current = flushPendingSave;
@@ -462,6 +428,20 @@ export function ExamRunnerPage() {
       setCurrentIndex(Math.max(0, Math.min(index, attempt.questions.length - 1)));
     },
     [attempt, flushPendingSave],
+  );
+
+  const openSubmit = useCallback(() => setShowSubmit(true), []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+
+  // Palette data, recomputed only when answers or marks change.
+  const questionIds = useMemo(() => attempt?.questions.map((q) => q.id) ?? [], [attempt]);
+  const statuses = useMemo(
+    () => questionIds.map((id) => paletteStatus(id, responses, markedIds)),
+    [questionIds, responses, markedIds],
+  );
+  const summary = useMemo(
+    () => summarisePalette(questionIds, responses, markedIds),
+    [questionIds, responses, markedIds],
   );
 
   const handleToggleMark = () => {
@@ -547,24 +527,22 @@ export function ExamRunnerPage() {
   const timerWarning = timeRemaining < 300;
   const timerCritical = timeRemaining < 60;
 
-  // Compute palette state for each question
-  const qState = (q: TestQuestionDto): QuestionState => {
-    if (markedIds.has(q.id)) return 'MARKED';
-    if (isAttempted(responses.get(q.id) ?? null)) return 'ANSWERED';
-    if (visitedIds.has(q.id)) return 'VISITED';
-    return 'NOT_VISITED';
-  };
+  const btn =
+    'inline-flex items-center justify-center gap-1 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-40 md:py-2 md:text-xs';
 
   return (
     <div className="fixed inset-0 flex flex-col bg-slate-50 overflow-hidden dark:bg-slate-950">
       {/* ── Top bar ── */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="text-sm font-semibold text-slate-800 truncate max-w-xs dark:text-slate-100">
-          {attempt.test.name}
-        </h1>
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 shadow-sm sm:px-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+            {attempt.test.name}
+          </h1>
+          <SaveIndicator state={saveState} />
+        </div>
         <div
           className={[
-            'flex items-center gap-2 rounded-xl px-4 py-1.5 text-sm font-bold tabular-nums',
+            'flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums sm:px-4',
             timerCritical
               ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400'
               : timerWarning
@@ -572,18 +550,28 @@ export function ExamRunnerPage() {
                 : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
           ].join(' ')}
         >
-          <svg
-            className="w-4 h-4 shrink-0"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
+          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
           </svg>
           {formatTime(timeRemaining)}
         </div>
+        {/* Phones: the palette lives behind this button. */}
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          aria-label={`All questions: ${summary.answered} of ${summary.total} answered`}
+          aria-haspopup="dialog"
+          aria-expanded={paletteOpen}
+          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 md:hidden dark:border-slate-700 dark:text-slate-200"
+        >
+          <span className="tabular-nums">
+            {summary.answered}/{summary.total}
+          </span>
+          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
       </header>
 
       {integrity.incidents > 0 && (
@@ -598,100 +586,89 @@ export function ExamRunnerPage() {
 
       {/* ── Main area ── */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Question panel */}
-        <div className="flex flex-1 flex-col overflow-y-auto p-6">
-          {/* Question header */}
-          <div className="mb-5 flex items-center gap-3">
-            <span className="rounded-full bg-brand-700 px-3 py-0.5 text-xs font-bold text-white dark:bg-brand-600">
-              Q{currentIndex + 1}
-            </span>
-            <span className="text-xs text-slate-400 dark:text-slate-500">
-              {currentIndex + 1} / {questions.length}
-            </span>
-            <span className="ml-auto text-xs text-slate-400 capitalize dark:text-slate-500">
-              {currentQ.questionType.toLowerCase().replace('_', ' ')}
-            </span>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          {/* Question (scrolls on its own, so the buttons below never move off screen) */}
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="rounded-full bg-brand-700 px-3 py-0.5 text-xs font-bold text-white dark:bg-brand-600">
+                Q{currentIndex + 1}
+              </span>
+              <span className="text-xs text-slate-400 dark:text-slate-500">
+                {currentIndex + 1} / {questions.length}
+              </span>
+              {isMarked && (
+                <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-[11px] font-semibold text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300">
+                  Marked for review
+                </span>
+              )}
+              <span className="ml-auto text-xs text-slate-400 capitalize dark:text-slate-500">
+                {currentQ.questionType.toLowerCase().replace('_', ' ')}
+              </span>
+            </div>
+
+            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-800/60">
+              <QuestionPanel
+                question={currentQ}
+                answer={currentAnswer}
+                onChange={(ans) => handleAnswerChange(currentQ.id, ans)}
+              />
+            </div>
           </div>
 
-          {/* Question content */}
-          <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm flex-1 dark:border-slate-800 dark:bg-slate-800/60">
-            <QuestionPanel
-              question={currentQ}
-              answer={currentAnswer}
-              onChange={(ans) => handleAnswerChange(currentQ.id, ans)}
-            />
-          </div>
-
-          {/* Action bar */}
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          {/* Action bar — phones: Prev | Review | Next, full width at the bottom */}
+          <div className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-6 dark:border-slate-800 dark:bg-slate-900">
             <button
+              type="button"
+              onClick={() => goTo(currentIndex - 1)}
+              disabled={currentIndex === 0}
+              className={`${btn} order-1 flex-1 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 md:order-2 md:flex-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700`}
+            >
+              ← <span>Prev<span className="hidden md:inline">ious</span></span>
+            </button>
+            <button
+              type="button"
               onClick={handleToggleMark}
+              aria-pressed={isMarked}
               className={[
-                'rounded-xl border px-4 py-2 text-xs font-semibold transition-colors',
+                btn,
+                'order-2 flex-1 md:order-1 md:mr-auto md:flex-none',
                 isMarked
-                  ? 'border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/30 dark:text-orange-400'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-orange-200 hover:bg-orange-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-orange-800 dark:hover:bg-orange-950/20',
+                  ? 'border-yellow-400 bg-yellow-400 text-slate-900 hover:bg-yellow-300'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-yellow-300 hover:bg-yellow-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-yellow-700 dark:hover:bg-yellow-950/20',
               ].join(' ')}
             >
-              {isMarked ? '★ Marked' : '☆ Mark for Review'}
+              {isMarked ? '★' : '☆'} <span>Review<span className="hidden md:inline">{isMarked ? 'ed' : ' later'}</span></span>
             </button>
-
-            <div className="flex gap-2 ml-auto">
+            {currentIndex < questions.length - 1 ? (
               <button
-                onClick={() => goTo(currentIndex - 1)}
-                disabled={currentIndex === 0}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                type="button"
+                onClick={() => goTo(currentIndex + 1)}
+                className={`${btn} order-3 flex-1 border-brand-700 bg-brand-700 text-white hover:bg-brand-800 md:flex-none dark:border-brand-600 dark:bg-brand-600 dark:hover:bg-brand-700`}
               >
-                ← Previous
+                <span><span className="hidden md:inline">Save &amp; </span>Next</span> →
               </button>
-              {currentIndex < questions.length - 1 ? (
-                <button
-                  onClick={() => goTo(currentIndex + 1)}
-                  className="rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-800 transition-colors dark:bg-brand-600 dark:hover:bg-brand-700"
-                >
-                  Save & Next →
-                </button>
-              ) : (
-                <button
-                  onClick={() => setShowSubmit(true)}
-                  className="rounded-xl bg-green-600 px-4 py-2 text-xs font-semibold text-white hover:bg-green-700 transition-colors dark:bg-green-700 dark:hover:bg-green-600"
-                >
-                  Submit Exam
-                </button>
-              )}
-            </div>
+            ) : (
+              <button
+                type="button"
+                onClick={openSubmit}
+                className={`${btn} order-3 flex-1 border-green-600 bg-green-600 text-white hover:bg-green-700 md:flex-none dark:border-green-700 dark:bg-green-700 dark:hover:bg-green-600`}
+              >
+                Submit
+              </button>
+            )}
           </div>
         </div>
 
-        {/* ── Question palette (sidebar) ── */}
-        <aside className="hidden md:flex w-64 shrink-0 flex-col border-l border-slate-200 bg-white p-4 overflow-y-auto dark:border-slate-800 dark:bg-slate-900">
+        {/* ── Question palette: sidebar on laptops ── */}
+        <aside className="hidden md:flex w-72 shrink-0 flex-col border-l border-slate-200 bg-white p-4 overflow-y-auto dark:border-slate-800 dark:bg-slate-900">
           <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             Question Palette
           </h2>
-
-          {/* Legend */}
-          <div className="mb-4 grid grid-cols-2 gap-1.5">
-            <LegendItem color="bg-slate-100 border-slate-200 dark:bg-slate-800 dark:border-slate-700" label="Not Visited" />
-            <LegendItem color="bg-blue-100 border-blue-200 dark:bg-blue-950/40 dark:border-blue-900" label="Visited" />
-            <LegendItem color="bg-green-500 border-green-500" label="Answered" />
-            <LegendItem color="bg-orange-400 border-orange-400" label="Marked" />
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {questions.map((q, i) => (
-              <PaletteButton
-                key={q.id}
-                state={qState(q)}
-                active={i === currentIndex}
-                index={i}
-                onGo={goTo}
-              />
-            ))}
-          </div>
-
+          <QuestionPalette statuses={statuses} summary={summary} currentIndex={currentIndex} onGo={goTo} />
           <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800">
             <button
-              onClick={() => setShowSubmit(true)}
+              type="button"
+              onClick={openSubmit}
               className="w-full rounded-xl bg-green-600 py-2.5 text-xs font-semibold text-white hover:bg-green-700 transition-colors dark:bg-green-700 dark:hover:bg-green-600"
             >
               Submit Exam
@@ -699,6 +676,17 @@ export function ExamRunnerPage() {
           </div>
         </aside>
       </div>
+
+      {/* ── Question palette: drawer on phones ── */}
+      <QuestionPaletteDrawer
+        open={paletteOpen}
+        onClose={closePalette}
+        onSubmit={openSubmit}
+        statuses={statuses}
+        summary={summary}
+        currentIndex={currentIndex}
+        onGo={goTo}
+      />
 
       {/* Submit modal */}
       {showSubmit && (
@@ -715,11 +703,18 @@ export function ExamRunnerPage() {
   );
 }
 
-function LegendItem({ color, label }: { color: string; label: string }) {
+function SaveIndicator({ state }: { state: 'idle' | 'saving' | 'saved' | 'retrying' }) {
+  if (state === 'idle') return null;
+  const text = { saving: 'Saving…', saved: '✓ All answers saved', retrying: 'Not saved yet — retrying…' }[state];
+  const color =
+    state === 'retrying'
+      ? 'text-amber-600 dark:text-amber-400'
+      : state === 'saved'
+        ? 'text-green-600 dark:text-green-400'
+        : 'text-slate-400 dark:text-slate-500';
   return (
-    <div className="flex items-center gap-1.5">
-      <div className={`w-3.5 h-3.5 rounded border ${color} shrink-0`} />
-      <span className="text-[10px] text-slate-500 dark:text-slate-400">{label}</span>
-    </div>
+    <p className={`text-[11px] leading-tight ${color}`} aria-live="polite">
+      {text}
+    </p>
   );
 }
