@@ -72,8 +72,7 @@ export async function getBatch(
   batchId: string,
   teacherId: string,
 ): Promise<BatchDetailDto & { tests: TestDto[] }> {
-  await requireBatchOwner(batchId, teacherId);
-
+  // One read: the batch with everything on the page, ownership checked on it.
   const batch = await prisma.batch.findUnique({
     where: { id: batchId },
     include: {
@@ -91,6 +90,7 @@ export async function getBatch(
   });
 
   if (!batch) throw new NotFoundError('Batch not found');
+  if (batch.teacherId !== teacherId) throw new ForbiddenError('You do not own this batch');
 
   const students: BatchStudentDto[] = batch.students.map((bs) => ({
     studentId: bs.student.id,
@@ -143,11 +143,10 @@ export async function addStudentToBatch(
   teacherId: string,
   data: AddStudentToBatchInput,
 ): Promise<BatchStudentDto> {
-  const batch = await requireBatchOwner(batchId, teacherId);
-
-  const student = await prisma.student.findUnique({
-    where: { username: data.username.trim().toLowerCase() },
-  });
+  const [batch, student] = await Promise.all([
+    requireBatchOwner(batchId, teacherId),
+    prisma.student.findUnique({ where: { username: data.username.trim().toLowerCase() } }),
+  ]);
   if (!student) throw new NotFoundError(`No student found with username "${data.username}"`);
 
   // If this batch belongs to an organisation, the student must already be
@@ -203,14 +202,9 @@ export async function removeStudentFromBatch(
 ): Promise<void> {
   await requireBatchOwner(batchId, teacherId);
 
-  const existing = await prisma.batchStudent.findUnique({
-    where: { batchId_studentId: { batchId, studentId } },
-  });
-  if (!existing) throw new NotFoundError('Student not found in this batch');
-
-  await prisma.batchStudent.delete({
-    where: { batchId_studentId: { batchId, studentId } },
-  });
+  // Delete and check in one statement (a read then a delete could race).
+  const { count } = await prisma.batchStudent.deleteMany({ where: { batchId, studentId } });
+  if (count === 0) throw new NotFoundError('Student not found in this batch');
   await invalidate(
     CACHE_KEYS.teacherBatches(teacherId),    // batch student count changes
     CACHE_KEYS.studentDashboard(studentId),  // student loses access to batch tests

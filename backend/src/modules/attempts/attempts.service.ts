@@ -9,12 +9,7 @@ import { getCached, invalidate, CACHE_KEYS, TTL } from '../../shared/cache';
 import { logger } from '../../shared/logger';
 import { scoreResponse, isAttempted, computeSectionScores, type MarkingScheme } from './score.service';
 import { resolveTestStatus } from '../tests/tests.utils';
-import {
-  attemptDeadline,
-  isPastGrace,
-  reviewOpensAt,
-  testEndsAt,
-} from './attempt-window';
+import { isPastGrace, testEndsAt } from './attempt-window';
 import {
   visibleTestWhere,
   visibleAttemptWhere,
@@ -106,17 +101,12 @@ function toExamQuestion(tq: TestForAttempt['testQuestions'][number]): ExamQuesti
   };
 }
 
-async function latestOverride(testId: string): Promise<Date | null> {
-  const agg = await prisma.attempt.aggregate({ where: { testId }, _max: { deadlineOverride: true } });
-  return agg._max.deadlineOverride;
-}
-
-async function buildAttemptWithDetails(
+function buildAttemptWithDetails(
   attempt: AttemptRecord,
   test: TestForAttempt,
   savedResponses: Prisma.ResponseGetPayload<Record<string, never>>[],
-): Promise<AttemptWithDetailsDto> {
-  const deadline = attemptDeadline(attempt, test);
+): AttemptWithDetailsDto {
+  const deadline = testEndsAt(test);
   const testMeta: AttemptTestMeta = {
     id: test.id,
     name: test.name,
@@ -134,7 +124,7 @@ async function buildAttemptWithDetails(
     questions: test.testQuestions.map(toExamQuestion),
     responses: savedResponses.map(toResponseDto),
     serverNow: new Date().toISOString(),
-    reviewAvailableAt: reviewOpensAt(test, await latestOverride(test.id)).toISOString(),
+    reviewAvailableAt: deadline.toISOString(),
     sections: attempt.status === 'IN_PROGRESS' ? [] : sectionScores(test, savedResponses),
   };
 }
@@ -176,31 +166,42 @@ interface AttemptScores {
   correctIds: string[];
 }
 
-async function computeAttemptScores(attemptId: string): Promise<AttemptScores> {
-  const [responses, attempt] = await Promise.all([
-    prisma.response.findMany({
-      where: { attemptId },
-      select: {
-        id: true,
-        selectedAnswerJson: true,
-        testQuestion: { select: { questionType: true, correctAnswerJson: true } },
-      },
-    }),
-    prisma.attempt.findUniqueOrThrow({
-      where: { id: attemptId },
-      select: { test: { select: { marksCorrect: true, marksWrong: true, multiPartial: true } } },
-    }),
-  ]);
-  const scheme = schemeOf(attempt.test);
+const emptyScores = (): AttemptScores => ({
+  totalScore: 0, correctCount: 0, wrongCount: 0, unattemptedCount: 0, correctIds: [],
+});
 
-  const scores: AttemptScores = { totalScore: 0, correctCount: 0, wrongCount: 0, unattemptedCount: 0, correctIds: [] };
-  for (const r of responses) {
-    const { isCorrect, points } = scoreResponse(
-      r.testQuestion.questionType as 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'INTEGER',
-      r.selectedAnswerJson as SelectedAnswer | null,
-      r.testQuestion.correctAnswerJson as unknown as CorrectAnswerSnapshot,
-      scheme,
-    );
+type ScoringRow = {
+  id: string;
+  attemptId: string;
+  selected: SelectedAnswer | null;
+  questionType: 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'INTEGER';
+  correct: CorrectAnswerSnapshot;
+  marksCorrect: number;
+  marksWrong: number;
+  multiPartial: boolean;
+};
+
+/**
+ * Scores attempts from their saved answers in one query, however many
+ * attempts or questions. (It used to be two queries per attempt, run one
+ * attempt after another, so re-scoring a class took seconds.)
+ */
+async function scoreAttempts(where: Prisma.Sql, attemptIds: string[] = []): Promise<Map<string, AttemptScores>> {
+  const rows = await prisma.$queryRaw<ScoringRow[]>`
+    SELECT r.id, r."attemptId", r."selectedAnswerJson" AS selected,
+           q."questionType"::text AS "questionType", q."correctAnswerJson" AS correct,
+           t."marksCorrect", t."marksWrong", t."multiPartial"
+    FROM responses r
+    JOIN test_questions q ON q.id = r."testQuestionId"
+    JOIN attempts a ON a.id = r."attemptId"
+    JOIN tests t ON t.id = a."testId"
+    WHERE ${where}`;
+
+  const byAttempt = new Map<string, AttemptScores>(attemptIds.map((id) => [id, emptyScores()]));
+  for (const r of rows) {
+    let scores = byAttempt.get(r.attemptId);
+    if (!scores) byAttempt.set(r.attemptId, (scores = emptyScores()));
+    const { isCorrect, points } = scoreResponse(r.questionType, r.selected, r.correct, schemeOf(r));
     scores.totalScore += points;
     if (isCorrect === null) scores.unattemptedCount++;
     else if (isCorrect) {
@@ -208,39 +209,63 @@ async function computeAttemptScores(attemptId: string): Promise<AttemptScores> {
       scores.correctIds.push(r.id);
     } else scores.wrongCount++;
   }
-  return scores;
+  return byAttempt;
 }
 
-// Writes scores in a fixed four statements whatever the question count. It
-// used to be one UPDATE per response inside an interactive transaction: a
-// 180-question paper meant 180 sequential round trips and blew Prisma's 5 s
-// transaction timeout, so every Submit returned 500.
+interface ScoreWrite {
+  attemptId: string;
+  scores: AttemptScores;
+  /** Closing the attempt: set together with the score. */
+  close?: { status: 'SUBMITTED' | 'EXPIRED'; submittedAt: Date };
+}
+
+const WRITE_CHUNK = 500;
+
+/**
+ * Saves scores in ONE statement per 500 attempts: the attempts' totals and
+ * every response's isCorrect. Only attempts still in one of `allowed`
+ * statuses are written, so two racing writers (double-tap, a submit landing
+ * as the window closes, the sweeper) can never both apply. Returns the
+ * attempts actually written.
+ */
 async function writeScores(
-  attemptId: string,
-  scores: AttemptScores,
-  guard: Prisma.AttemptWhereInput,
-  extra: Prisma.AttemptUpdateManyMutationInput,
-): Promise<AttemptRecord | null> {
-  const { correctIds, totalScore, correctCount, wrongCount, unattemptedCount } = scores;
-  return prisma.$transaction(
-    async (tx) => {
-      // Guarded so two racing writers (double-tap, Submit landing just as the
-      // window closes) can't both apply.
-      const updated = await tx.attempt.updateMany({
-        where: { id: attemptId, ...guard },
-        data: { ...extra, score: totalScore, correctCount, wrongCount, unattemptedCount },
-      });
-      if (updated.count === 0) return null;
-      // Unattempted responses are stored as isCorrect=false.
-      await tx.response.updateMany({ where: { attemptId }, data: { isCorrect: false } });
-      if (correctIds.length > 0) {
-        await tx.response.updateMany({ where: { id: { in: correctIds } }, data: { isCorrect: true } });
-      }
-      return tx.attempt.findUniqueOrThrow({ where: { id: attemptId } });
-    },
-    // Generous limits so a burst of submits at the bell queues instead of failing.
-    { maxWait: 15_000, timeout: 20_000 },
-  );
+  writes: ScoreWrite[],
+  allowed: Array<'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED'>,
+): Promise<AttemptRecord[]> {
+  const written: AttemptRecord[] = [];
+  for (let i = 0; i < writes.length; i += WRITE_CHUNK) {
+    const chunk = writes.slice(i, i + WRITE_CHUNK);
+    const now = new Date();
+    const values = Prisma.join(
+      chunk.map(
+        (w) => Prisma.sql`(${w.attemptId}::text, ${w.scores.totalScore}::int, ${w.scores.correctCount}::int,
+          ${w.scores.wrongCount}::int, ${w.scores.unattemptedCount}::int,
+          ${w.close?.status ?? null}::"AttemptStatus", ${w.close?.submittedAt ?? null}::timestamp(3))`,
+      ),
+    );
+    const correctIds = chunk.flatMap((w) => w.scores.correctIds);
+    const rows = await prisma.$queryRaw<AttemptRecord[]>`
+      WITH v(id, score, correct, wrong, unattempted, status, submitted) AS (VALUES ${values}),
+      a AS (
+        UPDATE attempts t SET
+          score = v.score, "correctCount" = v.correct, "wrongCount" = v.wrong,
+          "unattemptedCount" = v.unattempted,
+          status = COALESCE(v.status, t.status),
+          "submittedAt" = COALESCE(v.submitted, t."submittedAt"),
+          "updatedAt" = ${now}::timestamp(3)
+        FROM v
+        WHERE t.id = v.id AND t.status::text = ANY(${allowed}::text[])
+        RETURNING t.*
+      ),
+      r AS (
+        -- Unattempted and wrong answers are both stored as false.
+        UPDATE responses SET "isCorrect" = (id = ANY(${correctIds}::text[])), "updatedAt" = ${now}::timestamp(3)
+        WHERE "attemptId" IN (SELECT id FROM a)
+      )
+      SELECT * FROM a`;
+    written.push(...rows);
+  }
+  return written;
 }
 
 /**
@@ -252,32 +277,28 @@ export async function finalizeAttempt(
   status: 'SUBMITTED' | 'EXPIRED',
   submittedAt: Date = new Date(),
 ): Promise<AttemptRecord | null> {
-  const scores = await computeAttemptScores(attemptId);
-  return writeScores(attemptId, scores, { status: 'IN_PROGRESS' }, { status, submittedAt });
+  const scores = await scoreAttempts(Prisma.sql`r."attemptId" = ${attemptId}`, [attemptId]);
+  const [closed] = await writeScores(
+    [{ attemptId, scores: scores.get(attemptId)!, close: { status, submittedAt } }],
+    ['IN_PROGRESS'],
+  );
+  return closed ?? null;
 }
 
-/** Recomputes a closed attempt's score, e.g. after the teacher corrects an answer key. */
-async function rescoreAttempt(attemptId: string): Promise<boolean> {
-  const scores = await computeAttemptScores(attemptId);
-  const done = await writeScores(attemptId, scores, { status: { in: ['SUBMITTED', 'EXPIRED'] } }, {});
-  return done !== null;
-}
-
-/** Re-scores every finished attempt of a test. Returns how many changed. */
+/**
+ * Re-scores every finished attempt of a test, e.g. after the teacher corrects
+ * an answer key. Two statements for the whole class. Returns how many changed.
+ */
 export async function rescoreTest(testId: string): Promise<number> {
-  const attempts = await prisma.attempt.findMany({
-    where: { testId, status: { in: ['SUBMITTED', 'EXPIRED'] } },
-    select: { id: true, studentId: true },
-  });
-  let count = 0;
-  for (const a of attempts) {
-    if (await rescoreAttempt(a.id)) {
-      count++;
-      await invalidate(CACHE_KEYS.studentDashboard(a.studentId));
-    }
-  }
-  await invalidate(CACHE_KEYS.analytics(testId));
-  return count;
+  const scores = await scoreAttempts(
+    Prisma.sql`a."testId" = ${testId} AND a.status IN ('SUBMITTED', 'EXPIRED')`,
+  );
+  const written = await writeScores(
+    [...scores].map(([attemptId, s]) => ({ attemptId, scores: s })),
+    ['SUBMITTED', 'EXPIRED'],
+  );
+  await invalidate(CACHE_KEYS.analytics(testId), ...written.map((a) => CACHE_KEYS.studentDashboard(a.studentId)));
+  return written.length;
 }
 
 // ─── Expiry ───────────────────────────────────────────────────────────────────
@@ -286,7 +307,6 @@ type OpenAttempt = {
   id: string;
   studentId: string;
   testId: string;
-  deadlineOverride: Date | null;
   test: { scheduledAt: Date; durationMinutes: number };
 };
 
@@ -294,36 +314,34 @@ const openAttemptSelect = {
   id: true,
   studentId: true,
   testId: true,
-  deadlineOverride: true,
   test: { select: { scheduledAt: true, durationMinutes: true } },
 } as const;
 
-// Closes, as EXPIRED, open attempts whose deadline (plus grace) has passed.
-// Their time is recorded as the deadline itself, not whenever we noticed.
+// Closes, as EXPIRED, open attempts whose deadline (plus grace) has passed —
+// all of them in two statements. Their time is recorded as the deadline
+// itself, not whenever we noticed.
+export const expireOpenAttempts = (open: OpenAttempt[]) => expireAttempts(open);
+
 async function expireAttempts(open: OpenAttempt[]): Promise<number> {
   const now = Date.now();
-  let closed = 0;
-  const tests = new Set<string>();
-  for (const a of open) {
-    const deadline = attemptDeadline(a, a.test);
-    if (!isPastGrace(deadline, now)) continue;
-    if (await finalizeAttempt(a.id, 'EXPIRED', deadline)) {
-      closed++;
-      tests.add(a.testId);
-      await invalidate(CACHE_KEYS.studentDashboard(a.studentId));
-    }
-  }
-  for (const t of tests) await invalidate(CACHE_KEYS.analytics(t));
-  return closed;
-}
+  const overdue = open.filter((a) => isPastGrace(testEndsAt(a.test), now));
+  if (overdue.length === 0) return 0;
 
-/** Every open attempt of one test that is past its deadline. */
-export async function expireOverdueAttempts(testId: string): Promise<number> {
-  const open = await prisma.attempt.findMany({
-    where: { testId, status: 'IN_PROGRESS' },
-    select: openAttemptSelect,
-  });
-  return expireAttempts(open);
+  const ids = overdue.map((a) => a.id);
+  const scores = await scoreAttempts(Prisma.sql`r."attemptId" = ANY(${ids}::text[])`, ids);
+  const closed = await writeScores(
+    overdue.map((a) => ({
+      attemptId: a.id,
+      scores: scores.get(a.id)!,
+      close: { status: 'EXPIRED' as const, submittedAt: testEndsAt(a.test) },
+    })),
+    ['IN_PROGRESS'],
+  );
+  await invalidate(
+    ...new Set(closed.map((a) => CACHE_KEYS.analytics(a.testId))),
+    ...closed.map((a) => CACHE_KEYS.studentDashboard(a.studentId)),
+  );
+  return closed.length;
 }
 
 /** Every open attempt of one student that is past its deadline. */
@@ -375,6 +393,17 @@ async function loadTest(testId: string): Promise<TestForAttempt | null> {
   });
 }
 
+/** The attempt, its test's window and its owner in one round trip. */
+async function attemptWindow(attemptId: string) {
+  const [row] = await prisma.$queryRaw<
+    Array<{ studentId: string; testId: string; status: string; scheduledAt: Date; durationMinutes: number }>
+  >`
+    SELECT a."studentId", a."testId", a.status::text AS status, t."scheduledAt", t."durationMinutes"
+    FROM attempts a JOIN tests t ON t.id = a."testId"
+    WHERE a.id = ${attemptId}`;
+  return row ?? null;
+}
+
 /**
  * Starts the test, or — if this student already has it open — returns that
  * attempt. Safe to retry: a lost response, a double tap or a second device
@@ -384,22 +413,19 @@ export async function startAttempt(
   studentId: string,
   testId: string,
 ): Promise<AttemptWithDetailsDto> {
-  const test = await loadTest(testId);
+  // Independent reads, so in parallel: one round trip instead of three.
+  const [test, canAccess, existing] = await Promise.all([
+    loadTest(testId),
+    // A student may only start a test scheduled into one of their batches, in
+    // an institute they are enrolled in.
+    prisma.test.count({ where: { id: testId, ...visibleTestWhere(studentId) } }),
+    prisma.attempt.findUnique({ where: { studentId_testId: { studentId, testId } } }),
+  ]);
   if (!test) throw new NotFoundError('Test not found');
-
-  // A student may only start a test scheduled into one of their batches, in
-  // an institute they are enrolled in. Checked before anything else.
-  const canAccess = await prisma.test.count({
-    where: { id: testId, ...visibleTestWhere(studentId) },
-  });
   if (canAccess === 0) {
     throw new ForbiddenError('You do not have access to this test');
   }
-
-  const existing = await prisma.attempt.findUnique({
-    where: { studentId_testId: { studentId, testId } },
-  });
-  if (existing) return resumeOrRefuse(existing, studentId);
+  if (existing) return resumeOrRefuse(existing, test, studentId);
 
   const resolvedStatus = resolveTestStatus(test);
   if (resolvedStatus === 'COMPLETED') {
@@ -418,31 +444,51 @@ export async function startAttempt(
   }
 
   let attempt: AttemptRecord;
+  let responses: Prisma.ResponseGetPayload<Record<string, never>>[];
+  let questionIds: string[];
   try {
-    attempt = await prisma.$transaction(async (tx) => {
+    ({ attempt, responses, questionIds } = await prisma.$transaction(async (tx) => {
+      // Holds off a teacher adding or removing questions until this attempt
+      // exists (they lock the test FOR UPDATE, then see it has started), and
+      // reads the questions under that lock: an answer slot for every one.
+      await tx.$executeRaw`SELECT 1 FROM tests WHERE id = ${testId} FOR SHARE`;
+      const ids = (
+        await tx.testQuestion.findMany({ where: { testId }, select: { id: true }, orderBy: { position: 'asc' } })
+      ).map((q) => q.id);
       const created = await tx.attempt.create({ data: { studentId, testId } });
-      await tx.response.createMany({
-        data: test.testQuestions.map((tq) => ({ attemptId: created.id, testQuestionId: tq.id })),
+      const rows = await tx.response.createManyAndReturn({
+        data: ids.map((testQuestionId) => ({ attemptId: created.id, testQuestionId })),
       });
-      return created;
-    });
+      return { attempt: created, responses: rows, questionIds: ids };
+    }));
   } catch (err) {
     // Two starts raced past the check above: the loser resumes the winner's attempt.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
       const winner = await prisma.attempt.findUniqueOrThrow({
         where: { studentId_testId: { studentId, testId } },
       });
-      return resumeOrRefuse(winner, studentId);
+      return resumeOrRefuse(winner, test, studentId);
     }
     throw err;
   }
 
+  // A teacher changed the questions between our first read and the lock:
+  // send the questions the attempt was actually created with.
+  const sameQuestions =
+    questionIds.length === test.testQuestions.length && questionIds.every((id, i) => id === test.testQuestions[i].id);
+  const finalTest = sameQuestions ? test : (await loadTest(testId))!;
+
   await invalidate(CACHE_KEYS.studentDashboard(studentId), CACHE_KEYS.teacherTests(test.teacherId));
-  return buildAttemptWithDetails(attempt, test, await prisma.response.findMany({ where: { attemptId: attempt.id } }));
+  return buildAttemptWithDetails(attempt, finalTest, responses);
 }
 
-async function resumeOrRefuse(existing: AttemptRecord, studentId: string): Promise<AttemptWithDetailsDto> {
-  if (existing.status === 'IN_PROGRESS') return getAttempt(existing.id, studentId);
+async function resumeOrRefuse(
+  existing: AttemptRecord,
+  test: TestForAttempt,
+  studentId: string,
+): Promise<AttemptWithDetailsDto> {
+  // The test is already loaded: no need to read it again.
+  if (existing.status === 'IN_PROGRESS') return openAttempt(existing, test, studentId);
   throw new ConflictError('You have already submitted this test', {
     code: ATTEMPT_ERRORS.CLOSED,
     details: { attemptId: existing.id },
@@ -453,77 +499,80 @@ export async function getAttempt(
   attemptId: string,
   studentId: string,
 ): Promise<AttemptWithDetailsDto> {
-  let attempt = await requireAttemptOwner(attemptId, studentId);
+  const attempt = await requireAttemptOwner(attemptId, studentId);
   const test = await loadTest(attempt.testId);
   if (!test) throw new NotFoundError('Test not found');
+  return openAttempt(attempt, test, studentId);
+}
 
+async function openAttempt(
+  attempt: AttemptRecord,
+  test: TestForAttempt,
+  studentId: string,
+): Promise<AttemptWithDetailsDto> {
   // Past this student's deadline (and the grace for answers in flight):
   // score and close it now, so the client goes straight to the result.
-  const deadline = attemptDeadline(attempt, test);
+  const deadline = testEndsAt(test);
   if (attempt.status === 'IN_PROGRESS' && isPastGrace(deadline)) {
     attempt =
-      (await finalizeAttempt(attemptId, 'EXPIRED', deadline)) ??
-      (await prisma.attempt.findUniqueOrThrow({ where: { id: attemptId } }));
+      (await finalizeAttempt(attempt.id, 'EXPIRED', deadline)) ??
+      (await prisma.attempt.findUniqueOrThrow({ where: { id: attempt.id } }));
     await invalidate(CACHE_KEYS.analytics(attempt.testId), CACHE_KEYS.studentDashboard(studentId));
   }
 
-  const responses = await prisma.response.findMany({ where: { attemptId } });
+  const responses = await prisma.response.findMany({ where: { attemptId: attempt.id } });
   return buildAttemptWithDetails(attempt, test, responses);
 }
+
+type ResponseRow = Prisma.ResponseGetPayload<Record<string, never>>;
 
 export async function saveResponses(
   attemptId: string,
   studentId: string,
   data: SaveResponsesInput,
 ): Promise<ResponseDto[]> {
-  const attempt = await requireAttemptOwner(attemptId, studentId);
+  const attempt = await attemptWindow(attemptId);
+  if (!attempt) throw new NotFoundError('Attempt not found');
+  if (attempt.studentId !== studentId) throw new ForbiddenError('This is not your attempt');
   if (attempt.status !== 'IN_PROGRESS') {
     throw new UnprocessableError('This attempt is no longer active', { code: ATTEMPT_ERRORS.CLOSED });
   }
-
-  const testMeta = await prisma.test.findUniqueOrThrow({
-    where: { id: attempt.testId },
-    select: { scheduledAt: true, durationMinutes: true },
-  });
-  if (isPastGrace(attemptDeadline(attempt, testMeta))) {
+  if (isPastGrace(testEndsAt(attempt))) {
     throw new UnprocessableError('Test time has ended', { code: ATTEMPT_ERRORS.TIME_UP });
   }
+  if (data.responses.length === 0) return [];
 
+  // Every answer in ONE statement that also returns the saved rows. It used to
+  // be one UPDATE per answer plus a re-read, in sequence.
   const now = new Date();
-  await prisma.$transaction(
-    data.responses.map((r) =>
-      prisma.response.updateMany({
-        // The attempt-status guard makes a save that races the submit a no-op
-        // instead of changing an answer after scoring.
-        where: { attemptId, testQuestionId: r.testQuestionId, attempt: { status: 'IN_PROGRESS' } },
-        data: {
-          selectedAnswerJson:
-            r.selectedAnswerJson !== null
-              ? (r.selectedAnswerJson as Prisma.InputJsonValue)
-              : Prisma.JsonNull,
-          answeredAt: now,
-          ...(r.markedForReview !== undefined && { markedForReview: r.markedForReview }),
-        },
-      }),
+  const values = Prisma.join(
+    data.responses.map(
+      (r) => Prisma.sql`(${r.testQuestionId}::text, ${JSON.stringify(r.selectedAnswerJson ?? null)}::jsonb,
+        ${r.markedForReview ?? null}::boolean)`,
     ),
   );
-
-  const updated = await prisma.response.findMany({
-    where: { attemptId, testQuestionId: { in: data.responses.map((r) => r.testQuestionId) } },
-  });
-  return updated.map(toResponseDto);
+  const rows = await prisma.$queryRaw<ResponseRow[]>`
+    UPDATE responses r SET
+      "selectedAnswerJson" = v.answer,
+      "answeredAt" = ${now}::timestamp(3),
+      "markedForReview" = COALESCE(v.marked, r."markedForReview"),
+      "updatedAt" = ${now}::timestamp(3)
+    FROM (VALUES ${values}) AS v(question, answer, marked)
+    WHERE r."attemptId" = ${attemptId} AND r."testQuestionId" = v.question
+      -- A save racing the submit is a no-op instead of changing an answer after scoring.
+      AND EXISTS (SELECT 1 FROM attempts a WHERE a.id = ${attemptId} AND a.status = 'IN_PROGRESS')
+    RETURNING r.*`;
+  return rows.map(toResponseDto);
 }
 
 export async function submitAttempt(
   attemptId: string,
   studentId: string,
 ): Promise<AttemptDto> {
-  const attempt = await requireAttemptOwner(attemptId, studentId);
-  const testMeta = await prisma.test.findUniqueOrThrow({
-    where: { id: attempt.testId },
-    select: { scheduledAt: true, durationMinutes: true },
-  });
-  const deadline = attemptDeadline(attempt, testMeta);
+  const attempt = await attemptWindow(attemptId);
+  if (!attempt) throw new NotFoundError('Attempt not found');
+  if (attempt.studentId !== studentId) throw new ForbiddenError('This is not your attempt');
+  const deadline = testEndsAt(attempt);
   if (attempt.status !== 'IN_PROGRESS') {
     throw new UnprocessableError('This attempt has already been submitted', { code: ATTEMPT_ERRORS.CLOSED });
   }
@@ -572,7 +621,7 @@ export async function getAttemptReview(attemptId: string, studentId: string) {
 
   // Answers open only once nobody can still be writing this test — otherwise
   // a student who finished early could pass the answer key to the rest.
-  const opensAt = reviewOpensAt(attempt.test, await latestOverride(attempt.test.id));
+  const opensAt = testEndsAt(attempt.test);
   if (Date.now() < opensAt.getTime()) {
     throw new UnprocessableError('Answers and solutions open when the test is over for everyone.', {
       code: ATTEMPT_ERRORS.REVIEW_LOCKED,
@@ -640,17 +689,20 @@ export async function getAttemptReview(attemptId: string, studentId: string) {
 
 /**
  * Tests the student can start or continue: open tests in their batches, plus
- * any attempt a teacher reopened or extended past the test's own end.
+ * an attempt still inside the grace for answers in flight.
  */
 export async function listScheduledTests(studentId: string) {
   // Close anything of theirs that ran out, so statuses here are current.
   await expireStudentOverdueAttempts(studentId);
+  return scheduledTests(studentId);
+}
 
+async function scheduledTests(studentId: string) {
   const tests = await prisma.test.findMany({
     where: { status: 'SCHEDULED', ...visibleTestWhere(studentId) },
     include: {
       _count: { select: { testQuestions: true } },
-      attempts: { where: { studentId }, select: { id: true, status: true, deadlineOverride: true } },
+      attempts: { where: { studentId }, select: { id: true, status: true } },
       batch: { select: { name: true, organisation: instituteRefSelect } },
     },
     orderBy: { scheduledAt: 'asc' },
@@ -659,7 +711,7 @@ export async function listScheduledTests(studentId: string) {
   return tests
     .map((t) => {
       const attempt = t.attempts[0] ?? null;
-      const endsAt = attempt ? attemptDeadline(attempt, t) : testEndsAt(t);
+      const endsAt = testEndsAt(t);
       const open =
         resolveTestStatus(t) === 'SCHEDULED' ||
         (attempt?.status === 'IN_PROGRESS' && !isPastGrace(endsAt));
@@ -691,7 +743,8 @@ export async function getStudentDashboard(studentId: string) {
     TTL.STUDENT_DASHBOARD,
     async () => {
       const [upcomingTests, recentAttempts, submittedStats] = await Promise.all([
-        listScheduledTests(studentId),
+        // Expiry already ran above: not a second time here.
+        scheduledTests(studentId),
         prisma.attempt.findMany({
           where: { ...visibleAttemptWhere(studentId), status: { in: ['SUBMITTED', 'EXPIRED'] } },
           include: {
@@ -725,7 +778,7 @@ export async function getStudentDashboard(studentId: string) {
           (t) => t.attemptStatus === null || t.attemptStatus === 'IN_PROGRESS',
         ),
         recentAttempts: recentAttempts.map((a) => ({
-          ...toAttemptDto(a, attemptDeadline(a, a.test)),
+          ...toAttemptDto(a, testEndsAt(a.test)),
           testName: a.test.name,
           questionCount: a.test._count.testQuestions,
           institute: toInstituteRef(a.test.batch?.organisation),

@@ -124,11 +124,10 @@ export async function assignStudentToOrganisation(
   teacherId: string,
   data: AssignStudentToOrganisationInput,
 ): Promise<StudentOrganisationDto> {
-  const organisation = await requireTeacherOrgMember(teacherId, organisationId);
-
-  const student = await prisma.student.findUnique({
-    where: { username: data.username.trim().toLowerCase() },
-  });
+  const [organisation, student] = await Promise.all([
+    requireTeacherOrgMember(teacherId, organisationId),
+    prisma.student.findUnique({ where: { username: data.username.trim().toLowerCase() } }),
+  ]);
   if (!student) throw new NotFoundError(`No student found with username "${data.username}"`);
 
   let assignment;
@@ -162,14 +161,16 @@ export async function listOrganisationStudents(
   organisationId: string,
   teacherId: string,
 ): Promise<StudentOrganisationDto[]> {
-  const organisation = await requireTeacherOrgMember(teacherId, organisationId);
-
-  const assignments = await prisma.studentOrganisation.findMany({
-    where: { organisationId },
-    include: { student: { select: { id: true, username: true, fullName: true, phone: true, email: true } } },
-    // Newest first, so a student the teacher just added is at the top.
-    orderBy: [{ createdAt: 'desc' }, { studentId: 'asc' }],
-  });
+  // Read together; nothing is returned unless the membership check passes.
+  const [organisation, assignments] = await Promise.all([
+    requireTeacherOrgMember(teacherId, organisationId),
+    prisma.studentOrganisation.findMany({
+      where: { organisationId },
+      include: { student: { select: { id: true, username: true, fullName: true, phone: true, email: true } } },
+      // Newest first, so a student the teacher just added is at the top.
+      orderBy: [{ createdAt: 'desc' }, { studentId: 'asc' }],
+    }),
+  ]);
 
   return assignments.map((a) => ({
     studentId: a.student.id,
@@ -191,12 +192,14 @@ export async function removeStudentFromOrganisation(
   teacherId: string,
   studentId: string,
 ): Promise<void> {
-  await requireTeacherOrgMember(teacherId, organisationId);
-
-  const batches = await prisma.batch.findMany({
-    where: { organisationId, students: { some: { studentId } } },
-    select: { teacherId: true },
-  });
+  // The batch owners (for their caches) are read alongside the check.
+  const [, batches] = await Promise.all([
+    requireTeacherOrgMember(teacherId, organisationId),
+    prisma.batch.findMany({
+      where: { organisationId, students: { some: { studentId } } },
+      select: { teacherId: true },
+    }),
+  ]);
 
   const [removed] = await prisma.$transaction([
     prisma.studentOrganisation.deleteMany({ where: { studentId, organisationId } }),

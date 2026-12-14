@@ -33,28 +33,6 @@ export async function setSession(userId: string, session: TelegramSession): Prom
   }
 }
 
-export async function patchSession(
-  userId: string,
-  patch: Partial<TelegramSession>,
-): Promise<TelegramSession> {
-  const current = (await getSession(userId)) ?? {};
-  const updated: TelegramSession = { ...current, ...patch };
-  await setSession(userId, updated);
-  return updated;
-}
-
-export async function clearSession(userId: string): Promise<void> {
-  if (!redis) {
-    devStore.delete(userId);
-    return;
-  }
-  try {
-    await redis.del(sessionKey(userId));
-  } catch (err) {
-    logger.error('SESSION_CLEAR_ERROR', { userId, error: String(err) });
-  }
-}
-
 // ── Duplicate-detection helpers ───────────────────────────────────────────────
 
 const DEDUP_TTL_SECONDS = 24 * 60 * 60; // 24 hours

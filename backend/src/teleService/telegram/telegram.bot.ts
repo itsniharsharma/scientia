@@ -83,8 +83,3 @@ export function getBot(): Telegraf<BotContext> {
   }
   return _bot;
 }
-
-// Resets the singleton — useful in tests
-export function _resetBotForTesting(): void {
-  _bot = undefined;
-}

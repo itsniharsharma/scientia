@@ -72,10 +72,15 @@ export async function createTestFromPaper(
   paperId: string,
   data: CreateTestFromPaperInput,
 ): Promise<TestWithQuestionsDto> {
-  const paper = await prisma.paper.findUnique({
-    where: { id: paperId },
-    include: { questions: { orderBy: { number: 'asc' } } },
-  });
+  const [paper, batch] = await Promise.all([
+    prisma.paper.findUnique({
+      where: { id: paperId },
+      include: { questions: { orderBy: { number: 'asc' } } },
+    }),
+    data.batchId
+      ? prisma.batch.findUnique({ where: { id: data.batchId }, select: { teacherId: true } })
+      : Promise.resolve(null),
+  ]);
   if (!paper) throw new NotFoundError('Uploaded test not found');
   if (paper.teacherId !== teacherId) throw new ForbiddenError('This uploaded test is not yours');
 
@@ -87,7 +92,6 @@ export async function createTestFromPaper(
   }
 
   if (data.batchId) {
-    const batch = await prisma.batch.findUnique({ where: { id: data.batchId }, select: { teacherId: true } });
     if (!batch) throw new NotFoundError('Batch not found');
     if (batch.teacherId !== teacherId) throw new ForbiddenError('You do not own this batch');
   }

@@ -4,8 +4,8 @@ import { getCached, invalidate, CACHE_KEYS, TTL } from '../../shared/cache';
 import { generateAndPersistTest } from './generation/generation.service';
 import { resolveTestStatus } from './tests.utils';
 import { summarizeIntegrity } from '../attempts/integrity.summary';
-import { expireOverdueAttempts, rescoreTest } from '../attempts/attempts.service';
-import { attemptDeadline } from '../attempts/attempt-window';
+import { expireOpenAttempts, rescoreTest } from '../attempts/attempts.service';
+import { isPastGrace, testEndsAt } from '../attempts/attempt-window';
 import type {
   GenerateTestInput,
   UpdateTestInput,
@@ -121,9 +121,31 @@ const LOCKED_MESSAGE =
   'Students have already started this test, so questions can no longer be added, removed or reordered. ' +
   'You can still fix a question\'s text or its answer key — everyone is re-scored automatically.';
 
-async function requireNotStarted(testId: string): Promise<void> {
-  const started = await prisma.attempt.count({ where: { testId } });
-  if (started > 0) throw new UnprocessableError(LOCKED_MESSAGE, { code: 'TEST_LOCKED' });
+/**
+ * Runs a change to a test's questions only while no student has started it,
+ * holding the test row locked so a student can't start halfway through: their
+ * start waits for this to finish (see startAttempt), and this sees any start
+ * that got in first. Without the lock a student starting at that moment could
+ * miss an answer slot for a question added in the same instant, and two quick
+ * "add question" clicks took the same position and failed.
+ */
+async function withUnstartedTest<T>(
+  testId: string,
+  teacherId: string,
+  change: (tx: Prisma.TransactionClient, test: { status: string }) => Promise<T>,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    const [test] = await tx.$queryRaw<Array<{ teacherId: string; status: string }>>`
+      SELECT "teacherId", status::text AS status FROM tests WHERE id = ${testId} FOR UPDATE`;
+    if (!test) throw new NotFoundError('Test not found');
+    if (test.teacherId !== teacherId) throw new ForbiddenError('You do not own this test');
+    // A separate statement on purpose: it reads after the lock is granted, so
+    // it sees an attempt committed while we waited.
+    const [{ started }] = await tx.$queryRaw<Array<{ started: boolean }>>`
+      SELECT EXISTS (SELECT 1 FROM attempts WHERE "testId" = ${testId}) AS started`;
+    if (started) throw new UnprocessableError(LOCKED_MESSAGE, { code: 'TEST_LOCKED' });
+    return change(tx, test);
+  });
 }
 
 // ─── Service Functions ────────────────────────────────────────────────────────
@@ -200,8 +222,7 @@ export async function updateTest(
     const started = await prisma.attempt.count({ where: { testId } });
     if (started > 0) {
       throw new UnprocessableError(
-        'Students have already started this test, so its schedule, status and marking can no longer change. ' +
-          'To give a student more time, use "Extra time" in the test\'s results.',
+        'Students have already started this test, so its schedule, status and marking can no longer change.',
         { code: 'TEST_LOCKED' },
       );
     }
@@ -227,12 +248,12 @@ export async function updateTest(
 }
 
 export async function deleteTest(testId: string, teacherId: string): Promise<void> {
-  const test = await requireTestOwner(testId, teacherId);
-  if (test.status !== 'DRAFT') {
-    throw new UnprocessableError('Only DRAFT tests can be deleted');
-  }
-  await requireNotStarted(testId);
-  await prisma.test.delete({ where: { id: testId } });
+  await withUnstartedTest(testId, teacherId, async (tx, test) => {
+    if (test.status !== 'DRAFT') {
+      throw new UnprocessableError('Only DRAFT tests can be deleted');
+    }
+    await tx.test.delete({ where: { id: testId } });
+  });
   await invalidate(
     CACHE_KEYS.teacherTests(teacherId),
     CACHE_KEYS.analytics(testId),
@@ -245,13 +266,14 @@ export async function updateTestQuestion(
   teacherId: string,
   data: UpdateTestQuestionInput,
 ): Promise<TestQuestionDto> {
-  // Single query: verify question belongs to test AND test belongs to teacher
-  const tq = await prisma.testQuestion.findFirst({
-    where: { id: questionId, testId, test: { teacherId } },
-  });
+  // Both reads at once: the question (checked to be in the teacher's test)
+  // and whether anyone has started.
+  const [tq, attempts] = await Promise.all([
+    prisma.testQuestion.findFirst({ where: { id: questionId, testId, test: { teacherId } } }),
+    prisma.attempt.count({ where: { testId } }),
+  ]);
   if (!tq) throw new NotFoundError('Test question not found');
-
-  const started = (await prisma.attempt.count({ where: { testId } })) > 0;
+  const started = attempts > 0;
   if (started && data.position !== undefined && data.position !== tq.position) {
     throw new UnprocessableError(LOCKED_MESSAGE, { code: 'TEST_LOCKED' });
   }
@@ -310,13 +332,11 @@ export async function deleteTestQuestion(
   questionId: string,
   teacherId: string,
 ): Promise<void> {
-  const tq = await prisma.testQuestion.findFirst({
-    where: { id: questionId, testId, test: { teacherId } },
-  });
-  if (!tq) throw new NotFoundError('Test question not found');
   // Deleting a question would delete every student's answer to it.
-  await requireNotStarted(testId);
-  await prisma.testQuestion.delete({ where: { id: questionId } });
+  await withUnstartedTest(testId, teacherId, async (tx) => {
+    const { count } = await tx.testQuestion.deleteMany({ where: { id: questionId, testId } });
+    if (count === 0) throw new NotFoundError('Test question not found');
+  });
   // Deleting a question changes the test's questionCount shown in the
   // teacher's cached test list — must invalidate or it stays stale for TTL.
   await invalidate(CACHE_KEYS.teacherTests(teacherId));
@@ -327,9 +347,6 @@ export async function addReplacementQuestion(
   teacherId: string,
   data: AddReplacementQuestionInput,
 ): Promise<TestQuestionDto> {
-  await requireTestOwner(testId, teacherId);
-  await requireNotStarted(testId);
-
   const question = await prisma.question.findUnique({
     where: { id: data.originalQuestionId },
     include: { options: { orderBy: { position: 'asc' } } },
@@ -353,19 +370,21 @@ export async function addReplacementQuestion(
     isCorrect: o.isCorrect,
   }));
 
-  const tq = await prisma.testQuestion.create({
-    data: {
-      testId,
-      originalQuestionId: question.id,
-      questionText: question.questionText,
-      questionImageUrl: question.questionImageUrl,
-      latexContent: question.latexContent,
-      questionType: question.type,
-      optionsJson: JSON.parse(JSON.stringify(optionsSnap)),
-      correctAnswerJson: correctAnswer as object,
-      position: data.position,
-    },
-  });
+  const tq = await withUnstartedTest(testId, teacherId, (tx) =>
+    tx.testQuestion.create({
+      data: {
+        testId,
+        originalQuestionId: question.id,
+        questionText: question.questionText,
+        questionImageUrl: question.questionImageUrl,
+        latexContent: question.latexContent,
+        questionType: question.type,
+        optionsJson: JSON.parse(JSON.stringify(optionsSnap)),
+        correctAnswerJson: correctAnswer as object,
+        position: data.position,
+      },
+    }),
+  );
   // Adding a replacement question changes the test's questionCount shown
   // in the teacher's cached test list — must invalidate or it stays stale.
   await invalidate(CACHE_KEYS.teacherTests(teacherId));
@@ -377,16 +396,22 @@ export async function reorderTestQuestions(
   teacherId: string,
   data: ReorderTestQuestionsInput,
 ): Promise<void> {
-  const test = await prisma.test.findUnique({ where: { id: testId }, select: { teacherId: true } });
-  if (!test) throw new NotFoundError('Test not found');
-  if (test.teacherId !== teacherId) throw new ForbiddenError('You do not own this test');
-  await requireNotStarted(testId);
-
-  await prisma.$transaction(
-    data.order.map(({ id, position }) =>
-      prisma.testQuestion.update({ where: { id, testId }, data: { position } }),
-    ),
-  );
+  if (data.order.length === 0) return;
+  await withUnstartedTest(testId, teacherId, async (tx) => {
+    // Positions are unique per test, so moving Q1 to 2 while Q2 is still at 2
+    // failed every time: reordering never worked. Park the moved questions on
+    // negative positions first, then set the final ones — two statements.
+    const ids = data.order.map((o) => o.id);
+    const parked = await tx.$executeRaw`
+      UPDATE test_questions SET position = -position - 1
+      WHERE "testId" = ${testId} AND id = ANY(${ids}::text[])`;
+    if (parked !== ids.length) throw new NotFoundError('Test question not found');
+    const values = Prisma.join(data.order.map((o) => Prisma.sql`(${o.id}::text, ${o.position}::int)`));
+    await tx.$executeRaw`
+      UPDATE test_questions q SET position = v.position, "updatedAt" = ${new Date()}::timestamp(3)
+      FROM (VALUES ${values}) AS v(id, position)
+      WHERE q.id = v.id AND q."testId" = ${testId}`;
+  });
 }
 
 // ─── In-review question authoring ────────────────────────────────────────────
@@ -396,102 +421,14 @@ export async function createTestQuestion(
   teacherId: string,
   data: CreateTestQuestionInput,
 ): Promise<TestQuestionDto> {
-  const [test, agg] = await Promise.all([
-    prisma.test.findUnique({ where: { id: testId }, select: { teacherId: true } }),
-    prisma.testQuestion.aggregate({ where: { testId }, _max: { position: true } }),
-  ]);
-  if (!test) throw new NotFoundError('Test not found');
-  if (test.teacherId !== teacherId) throw new ForbiddenError('You do not own this test');
-  // Students who already started have no answer slot for a new question.
-  await requireNotStarted(testId);
-
-  const nextPosition = (agg._max.position ?? 0) + 1;
-
-  if (!data.publishToQuestionBank) {
-    const optionsSnap: TestOptionSnapshot[] = (data.options ?? []).map((o) => ({
-      id: crypto.randomUUID(),
-      position: o.position,
-      optionText: o.optionText ?? null,
-      optionImageUrl: o.optionImageUrl ?? null,
-      latexContent: o.latexContent ?? null,
-      isCorrect: o.isCorrect,
-    }));
-
-    const correctAnswer: CorrectAnswerSnapshot =
-      data.questionType === 'INTEGER'
-        ? { type: 'integer', value: data.integerAnswer ?? null }
-        : { type: 'choice', optionIds: optionsSnap.filter((o) => o.isCorrect).map((o) => o.id) };
-
-    const tq = await prisma.testQuestion.create({
-      data: {
-        testId,
-        originalQuestionId: null,
-        questionText: data.questionText ?? null,
-        questionImageUrl: data.questionImageUrl ?? null,
-        latexContent: data.latexContent ?? null,
-        questionType: data.questionType,
-        optionsJson: optionsSnap as unknown as Prisma.InputJsonValue,
-        correctAnswerJson: correctAnswer as unknown as Prisma.InputJsonValue,
-        position: nextPosition,
-      },
-    });
-    // Adding a question changes the test's questionCount shown in the
-    // teacher's cached test list — must invalidate or it stays stale.
-    await invalidate(CACHE_KEYS.teacherTests(teacherId));
-    return toTestQuestionDto(tq);
-  }
-
-  // Publish path: create Question + Options in transaction, then snapshot
-  const tq = await prisma.$transaction(async (tx) => {
-    const question = await tx.question.create({
-      data: {
-        topicId: data.topicId!,
-        type: data.questionType,
-        status: 'PUBLISHED',
-        questionText: data.questionText ?? null,
-        questionImageUrl: data.questionImageUrl ?? null,
-        latexContent: data.latexContent ?? null,
-        integerAnswer: data.integerAnswer ?? null,
-        options: {
-          create: (data.options ?? []).map((o) => ({
-            position: o.position,
-            optionText: o.optionText ?? null,
-            optionImageUrl: o.optionImageUrl ?? null,
-            latexContent: o.latexContent ?? null,
-            isCorrect: o.isCorrect,
-          })),
-        },
-      },
-      include: { options: { orderBy: { position: 'asc' } } },
-    });
-
-    const snap: TestOptionSnapshot[] = question.options.map((o) => ({
-      id: o.id,
-      position: o.position,
-      optionText: o.optionText,
-      optionImageUrl: o.optionImageUrl,
-      latexContent: o.latexContent,
-      isCorrect: o.isCorrect,
-    }));
-
-    const answer: CorrectAnswerSnapshot =
-      question.type === 'INTEGER'
-        ? { type: 'integer', value: question.integerAnswer }
-        : { type: 'choice', optionIds: snap.filter((o) => o.isCorrect).map((o) => o.id) };
-
-    return tx.testQuestion.create({
-      data: {
-        testId,
-        originalQuestionId: question.id,
-        questionText: question.questionText,
-        questionImageUrl: question.questionImageUrl,
-        latexContent: question.latexContent,
-        questionType: question.type,
-        optionsJson: snap as unknown as Prisma.InputJsonValue,
-        correctAnswerJson: answer as unknown as Prisma.InputJsonValue,
-        position: nextPosition,
-      },
-    });
+  // Students who already started have no answer slot for a new question, and
+  // the next position is read under the lock so two quick adds can't collide.
+  const tq = await withUnstartedTest(testId, teacherId, async (tx) => {
+    const agg = await tx.testQuestion.aggregate({ where: { testId }, _max: { position: true } });
+    const nextPosition = (agg._max.position ?? 0) + 1;
+    return data.publishToQuestionBank
+      ? createPublishedQuestion(tx, testId, data, nextPosition)
+      : createTestOnlyQuestion(tx, testId, data, nextPosition);
   });
 
   // Adding a question changes the test's questionCount shown in the
@@ -500,21 +437,124 @@ export async function createTestQuestion(
   return toTestQuestionDto(tq);
 }
 
+function createTestOnlyQuestion(
+  tx: Prisma.TransactionClient,
+  testId: string,
+  data: CreateTestQuestionInput,
+  nextPosition: number,
+) {
+  const optionsSnap: TestOptionSnapshot[] = (data.options ?? []).map((o) => ({
+    id: crypto.randomUUID(),
+    position: o.position,
+    optionText: o.optionText ?? null,
+    optionImageUrl: o.optionImageUrl ?? null,
+    latexContent: o.latexContent ?? null,
+    isCorrect: o.isCorrect,
+  }));
+
+  const correctAnswer: CorrectAnswerSnapshot =
+    data.questionType === 'INTEGER'
+      ? { type: 'integer', value: data.integerAnswer ?? null }
+      : { type: 'choice', optionIds: optionsSnap.filter((o) => o.isCorrect).map((o) => o.id) };
+
+  return tx.testQuestion.create({
+    data: {
+      testId,
+      originalQuestionId: null,
+      questionText: data.questionText ?? null,
+      questionImageUrl: data.questionImageUrl ?? null,
+      latexContent: data.latexContent ?? null,
+      questionType: data.questionType,
+      optionsJson: optionsSnap as unknown as Prisma.InputJsonValue,
+      correctAnswerJson: correctAnswer as unknown as Prisma.InputJsonValue,
+      position: nextPosition,
+    },
+  });
+}
+
+// Publish path: the bank Question + Options, then the test's snapshot of it.
+async function createPublishedQuestion(
+  tx: Prisma.TransactionClient,
+  testId: string,
+  data: CreateTestQuestionInput,
+  nextPosition: number,
+) {
+  const question = await tx.question.create({
+    data: {
+      topicId: data.topicId!,
+      type: data.questionType,
+      status: 'PUBLISHED',
+      questionText: data.questionText ?? null,
+      questionImageUrl: data.questionImageUrl ?? null,
+      latexContent: data.latexContent ?? null,
+      integerAnswer: data.integerAnswer ?? null,
+      options: {
+        create: (data.options ?? []).map((o) => ({
+          position: o.position,
+          optionText: o.optionText ?? null,
+          optionImageUrl: o.optionImageUrl ?? null,
+          latexContent: o.latexContent ?? null,
+          isCorrect: o.isCorrect,
+        })),
+      },
+    },
+    include: { options: { orderBy: { position: 'asc' } } },
+  });
+
+  const snap: TestOptionSnapshot[] = question.options.map((o) => ({
+    id: o.id,
+    position: o.position,
+    optionText: o.optionText,
+    optionImageUrl: o.optionImageUrl,
+    latexContent: o.latexContent,
+    isCorrect: o.isCorrect,
+  }));
+
+  const answer: CorrectAnswerSnapshot =
+    question.type === 'INTEGER'
+      ? { type: 'integer', value: question.integerAnswer }
+      : { type: 'choice', optionIds: snap.filter((o) => o.isCorrect).map((o) => o.id) };
+
+  return tx.testQuestion.create({
+    data: {
+      testId,
+      originalQuestionId: question.id,
+      questionText: question.questionText,
+      questionImageUrl: question.questionImageUrl,
+      latexContent: question.latexContent,
+      questionType: question.type,
+      optionsJson: snap as unknown as Prisma.InputJsonValue,
+      correctAnswerJson: answer as unknown as Prisma.InputJsonValue,
+      position: nextPosition,
+    },
+  });
+}
+
 // ─── Analytics ────────────────────────────────────────────────────────────────
 
 export async function getTestAnalytics(testId: string, teacherId: string) {
-  // Ownership check always runs against DB — never cached.
-  // Prevents any cross-teacher data leakage via shared cache key.
-  const test = await prisma.test.findUnique({
-    where: { id: testId },
-    select: { id: true, name: true, teacherId: true, scheduledAt: true, durationMinutes: true },
-  });
+  // Ownership check always runs against DB — never cached. Prevents any
+  // cross-teacher data leakage via shared cache key. The open attempts are
+  // read alongside it (nothing is returned before the check passes).
+  const [test, open] = await Promise.all([
+    prisma.test.findUnique({
+      where: { id: testId },
+      select: { id: true, name: true, teacherId: true, scheduledAt: true, durationMinutes: true },
+    }),
+    prisma.attempt.findMany({
+      where: { testId, status: 'IN_PROGRESS' },
+      select: { id: true, studentId: true, testId: true, startedAt: true, student: { select: { username: true } } },
+      orderBy: { startedAt: 'asc' },
+    }),
+  ]);
   if (!test) throw new NotFoundError('Test not found');
   if (test.teacherId !== teacherId) throw new ForbiddenError('You do not own this test');
 
   // Close attempts left open past the window (student never came back) so
   // they are scored and counted. Invalidates the cache below if any closed.
-  await expireOverdueAttempts(testId);
+  const deadline = testEndsAt(test);
+  const overdue = isPastGrace(deadline);
+  if (overdue && open.length > 0) await expireOpenAttempts(open.map((a) => ({ ...a, test })));
 
   // Only the expensive attempt aggregation is cached.
   const aggregation = await getCached(
@@ -556,23 +596,13 @@ export async function getTestAnalytics(testId: string, teacherId: string) {
     },
   );
 
-  // Who is writing right now (never cached): the teacher can give any of
-  // them extra time, e.g. after a power cut.
-  const open = await prisma.attempt.findMany({
-    where: { testId, status: 'IN_PROGRESS' },
-    select: {
-      id: true,
-      startedAt: true,
-      deadlineOverride: true,
-      student: { select: { username: true } },
-    },
-    orderBy: { startedAt: 'asc' },
-  });
-  const inProgress = open.map((a) => ({
+  // Who is writing right now (never cached). Past the deadline they were
+  // all just closed above.
+  const inProgress = (overdue ? [] : open).map((a) => ({
     attemptId: a.id,
     username: a.student.username,
     startedAt: a.startedAt.toISOString(),
-    deadline: attemptDeadline(a, test).toISOString(),
+    deadline: deadline.toISOString(),
   }));
 
   return {
@@ -585,16 +615,11 @@ export async function getTestAnalytics(testId: string, teacherId: string) {
 export async function getReplacementPool(testId: string, teacherId: string) {
   const test = await requireTestOwner(testId, teacherId);
 
-  const usedIds = (
-    await prisma.testQuestion.findMany({ where: { testId }, select: { originalQuestionId: true } })
-  )
-    .map((tq) => tq.originalQuestionId)
-    .filter((id): id is string => id !== null);
-
   return prisma.question.findMany({
     where: {
       status: 'PUBLISHED',
-      id: { notIn: usedIds },
+      // Not already in this test — checked inside the same query.
+      testQuestions: { none: { testId } },
       // A paper test has no subject: offer questions from every subject.
       ...(test.subjectId ? { topic: { chapter: { subjectId: test.subjectId } } } : {}),
     },

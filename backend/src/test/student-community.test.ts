@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.mock('../lib/prisma', () => ({
@@ -47,9 +48,12 @@ describe('listCommunityInstitutes', () => {
 
 describe('joinInstitute', () => {
   it('404s for an institute that does not exist, writing nothing', async () => {
-    mock(prisma.organisation.count).mockResolvedValue(0);
+    // The insert itself fails the foreign key: no row is written.
+    mock(prisma.studentOrganisation.createMany).mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Foreign key constraint failed', { code: 'P2003', clientVersion: 'test' }),
+    );
     await expect(joinInstitute('stu-1', 'nope')).rejects.toThrow(NotFoundError);
-    expect(prisma.studentOrganisation.createMany).not.toHaveBeenCalled();
+    expect(prisma.organisation.count).not.toHaveBeenCalled();
   });
 
   it('enrols the session student as self-joined, skipping a duplicate instead of failing', async () => {
@@ -71,15 +75,22 @@ describe('joinInstitute', () => {
 
 describe('leaveInstitute', () => {
   it('404s for an institute that does not exist', async () => {
+    mock(prisma.studentOrganisation.deleteMany).mockResolvedValue({ count: 0 });
     mock(prisma.organisation.count).mockResolvedValue(0);
     await expect(leaveInstitute('stu-1', 'nope')).rejects.toThrow(NotFoundError);
-    expect(prisma.studentOrganisation.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('leaving an institute the student is not in is fine (already the asked-for state)', async () => {
+    mock(prisma.studentOrganisation.deleteMany).mockResolvedValue({ count: 0 });
+    mock(prisma.organisation.count).mockResolvedValue(1);
+    await expect(leaveInstitute('stu-1', 'org-mts')).resolves.toBeUndefined();
   });
 
   it("deletes only this student's enrolment in this institute — nothing else", async () => {
-    mock(prisma.organisation.count).mockResolvedValue(1);
     mock(prisma.studentOrganisation.deleteMany).mockResolvedValue({ count: 1 });
     await leaveInstitute('stu-1', 'org-mts');
+    // Removed something, so the institute exists: no extra lookup.
+    expect(prisma.organisation.count).not.toHaveBeenCalled();
     expect(prisma.studentOrganisation.deleteMany).toHaveBeenCalledWith({
       where: { studentId: 'stu-1', organisationId: 'org-mts' },
     });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scoreResponse, computeScore, computeSectionScores } from '../modules/attempts/score.service';
+import { scoreResponse, computeSectionScores } from '../modules/attempts/score.service';
 
 describe('scoreResponse', () => {
   it('scores a correct single-choice answer', () => {
@@ -68,34 +68,6 @@ describe('scoreResponse', () => {
   });
 });
 
-describe('computeScore', () => {
-  it('computes aggregate scores correctly', () => {
-    const inputs = [
-      {
-        questionType: 'SINGLE_CHOICE' as const,
-        selected: { type: 'choice' as const, optionIds: ['a'] },
-        correct: { type: 'choice' as const, optionIds: ['a'] },
-      },
-      {
-        questionType: 'SINGLE_CHOICE' as const,
-        selected: { type: 'choice' as const, optionIds: ['b'] },
-        correct: { type: 'choice' as const, optionIds: ['a'] },
-      },
-      {
-        questionType: 'SINGLE_CHOICE' as const,
-        selected: null,
-        correct: { type: 'choice' as const, optionIds: ['a'] },
-      },
-    ];
-
-    const result = computeScore(inputs);
-    expect(result.correctCount).toBe(1);
-    expect(result.wrongCount).toBe(1);
-    expect(result.unattemptedCount).toBe(1);
-    expect(result.totalScore).toBe(3); // 4 - 1 + 0 = 3
-  });
-});
-
 describe('marking scheme', () => {
   const multi = { type: 'choice' as const, optionIds: ['a', 'b', 'c'] };
   const scheme = { marksCorrect: 4, marksWrong: -2, multiPartial: true };
@@ -142,7 +114,8 @@ describe('computeSectionScores', () => {
       { name: 'Physics', questionCount: 3, score: 3, maxScore: 12, correct: 1, wrong: 1, unattempted: 1 },
       { name: 'Chemistry', questionCount: 2, score: 8, maxScore: 8, correct: 2, wrong: 0, unattempted: 0 },
     ]);
-    expect(sections.reduce((t, s) => t + s.score, 0)).toBe(computeScore(qs).totalScore);
+    // Adds up to the whole-test score: 3 right (12) and 1 wrong (-1).
+    expect(sections.reduce((t, s) => t + s.score, 0)).toBe(11);
   });
 
   it('uses the test’s marking scheme', () => {

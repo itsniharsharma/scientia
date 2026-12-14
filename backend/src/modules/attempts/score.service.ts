@@ -54,38 +54,6 @@ export function scoreResponse(
   return wrong;
 }
 
-export interface ScoreSummary {
-  totalScore: number;
-  correctCount: number;
-  /** Wrong answers, plus partly right ones (which still earn marks). */
-  wrongCount: number;
-  unattemptedCount: number;
-}
-
-export function computeScore(
-  responses: Array<{
-    questionType: 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'INTEGER';
-    selected: SelectedAnswer | null;
-    correct: CorrectAnswerSnapshot;
-  }>,
-  scheme: MarkingScheme = DEFAULT_SCHEME,
-): ScoreSummary {
-  let totalScore = 0;
-  let correctCount = 0;
-  let wrongCount = 0;
-  let unattemptedCount = 0;
-
-  for (const r of responses) {
-    const { isCorrect, points } = scoreResponse(r.questionType, r.selected, r.correct, scheme);
-    totalScore += points;
-    if (isCorrect === null) unattemptedCount++;
-    else if (isCorrect) correctCount++;
-    else wrongCount++;
-  }
-
-  return { totalScore, correctCount, wrongCount, unattemptedCount };
-}
-
 /**
  * Splits a result by section with the same rules as the total, so the
  * sections always add up to it. Returns [] unless there are 2+ sections:

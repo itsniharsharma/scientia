@@ -350,8 +350,8 @@ model TestQuestion {
   originalQuestion Question? @relation(fields: [originalQuestionId], references: [id])
   responses        Response[]
 
+  // Also serves every lookup by testId alone (leading column).
   @@unique([testId, position])
-  @@index([testId])
   @@index([originalQuestionId])
   @@map("test_questions")
 }
@@ -375,8 +375,7 @@ model Attempt {
   correctCount     Int?
   wrongCount       Int?
   unattemptedCount Int?
-  /// Set when a teacher gives this student extra time or reopens the attempt;
-  /// replaces the test's end time for this student only.
+  /// Unused since "Extra time" was removed (always null); drop in a later release.
   deadlineOverride DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
@@ -388,7 +387,10 @@ model Attempt {
 
   @@unique([studentId, testId])
   @@index([studentId, status])
-  @@index([testId])
+  // Analytics, expiry and re-scoring all filter a test's attempts by status.
+  @@index([testId, status])
+  // The once-a-minute sweep for open attempts past their deadline.
+  @@index([status])
   @@map("attempts")
 }
 
@@ -408,8 +410,8 @@ model Response {
   /// Restrict: a question students have answered can never be deleted out from under their results.
   testQuestion TestQuestion @relation(fields: [testQuestionId], references: [id], onDelete: Restrict)
 
+  // Also serves every lookup by attemptId alone (leading column).
   @@unique([attemptId, testQuestionId])
-  @@index([attemptId])
   @@index([testQuestionId])
   @@map("responses")
 }
