@@ -6,16 +6,16 @@ import { AppShell, type ShellNavGroup } from './AppShell';
 const GROUPS: ShellNavGroup[] = [
   {
     items: [
-      { to: ROUTES.TEACHER_TESTS, label: 'Tests', icon: 'clipboard', tab: true, match: ['/teacher/tests/'] },
-      { to: ROUTES.TEACHER_BATCHES, label: 'Batches', icon: 'layers', tab: true, match: ['/teacher/batches/'] },
-      { to: ROUTES.TEACHER_STUDENTS, label: 'Students', icon: 'users', tab: true },
+      { to: ROUTES.TEACHER_TESTS, label: 'Tests', icon: 'clipboard', match: ['/teacher/tests/'] },
+      { to: ROUTES.TEACHER_BATCHES, label: 'Batches', icon: 'layers', match: ['/teacher/batches/'] },
+      { to: ROUTES.TEACHER_STUDENTS, label: 'Students', icon: 'users' },
     ],
   },
   {
     title: 'School',
     items: [
-      { to: ROUTES.TEACHER_SCHOOL, label: 'School profile', short: 'School', icon: 'building', tab: true },
-      { to: ROUTES.TEACHER_PROFILE, label: 'My profile', short: 'Profile', icon: 'user', tab: true },
+      { to: ROUTES.TEACHER_SCHOOL, label: 'School profile', icon: 'building' },
+      { to: ROUTES.TEACHER_PROFILE, label: 'My profile', icon: 'user' },
     ],
   },
 ];

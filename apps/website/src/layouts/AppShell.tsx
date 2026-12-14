@@ -4,18 +4,15 @@ import { useAuthStore } from '../store/auth.store';
 import { logout } from '../lib/auth.api';
 import { ROUTES } from '../routes';
 import { ThemeToggleButton } from '../components/ThemeToggleButton';
-import { Logo } from '../components/ui/Logo';
+import { Logo, LogoMark } from '../components/ui/Logo';
 import { Icon, type IconName } from '../components/ui/Icon';
 
 export interface ShellNavItem {
   to: string;
   label: string;
-  short?: string; // label in the phone tab bar
   icon: IconName;
   /** Path prefixes that also count as "here", e.g. a test's detail pages. */
   match?: string[];
-  /** Shown in the phone tab bar (max 5). */
-  tab?: boolean;
 }
 
 export interface ShellNavGroup {
@@ -28,7 +25,7 @@ function isActive(item: ShellNavItem, pathname: string) {
   return (item.match ?? []).some((p) => pathname.startsWith(p));
 }
 
-/** The signed-in frame: sidebar on desktop, top bar + tab bar on phones. */
+/** The signed-in frame: sidebar on desktop; on phones the same sidebar slides in from a menu button. */
 export function AppShell({
   groups,
   roleLabel,
@@ -49,28 +46,88 @@ export function AppShell({
   const fullName = user && 'fullName' in user && user.fullName ? user.fullName : '';
   const display = fullName || username;
   const initial = (display || '?').charAt(0).toUpperCase();
-  const all = groups.flatMap((g) => g.items);
-  const tabs = all.filter((i) => i.tab).slice(0, 5);
+  const current = groups.flatMap((g) => g.items).find((i) => isActive(i, pathname));
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
-  // Lift floating buttons (Help) above the phone tab bar.
+  // While the phone menu is open: Esc closes it and the page behind can't scroll.
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
-    const apply = () => document.documentElement.style.setProperty('--fab-offset', mq.matches ? '4.5rem' : '0px');
-    apply();
-    mq.addEventListener('change', apply);
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      mq.removeEventListener('change', apply);
-      document.documentElement.style.removeProperty('--fab-offset');
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
     };
-  }, []);
+  }, [menuOpen]);
 
   const signOut = async () => {
     try { await logout(); } catch { /* cookie cleared server-side; ignore network errors */ }
     clearAuth();
     navigate(ROUTES.HOME);
   };
+
+  const sidebarBody = (
+    <>
+    <nav className="flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Main">
+      {groups.map((g, gi) => (
+        <div key={gi} className={gi > 0 ? 'mt-6' : ''}>
+          {g.title && <p className="eyebrow mb-2 px-3">{g.title}</p>}
+          <ul className="space-y-0.5">
+            {g.items.map((item) => {
+              const active = isActive(item, pathname);
+              return (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    aria-current={active ? 'page' : undefined}
+                    className={[
+                      'group flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium transition-colors md:py-2 md:text-[14px]',
+                      active
+                        ? 'bg-brand-50 text-brand-800 dark:bg-brand-950/50 dark:text-brand-300'
+                        : 'text-ink-600 hover:bg-ink-50 hover:text-ink-900 dark:text-ink-300 dark:hover:bg-ink-800 dark:hover:text-white',
+                    ].join(' ')}
+                  >
+                    <Icon
+                      name={item.icon}
+                      size={18}
+                      className={active ? 'text-brand-700 dark:text-brand-400' : 'text-ink-400 group-hover:text-ink-600 dark:text-ink-500 dark:group-hover:text-ink-300'}
+                    />
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+
+    {footer && <div className="px-3 pb-3">{footer}</div>}
+
+    <div className="border-t border-ink-100 p-3 dark:border-ink-800">
+      <div className="flex items-center gap-3 rounded-lg px-2 py-2">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-900 text-sm font-bold text-white dark:bg-white dark:text-ink-900">
+          {initial}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-ink-900 dark:text-white">{display}</p>
+          <p className="truncate text-xs text-ink-500 dark:text-ink-400">{roleLabel}</p>
+        </div>
+        <ThemeToggleButton className="h-8 w-8" />
+      </div>
+      <button
+        onClick={() => void signOut()}
+        className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium text-ink-500 transition-colors hover:bg-ink-50 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-white"
+      >
+        <Icon name="logout" size={16} />
+        Sign out
+      </button>
+    </div>
+    </>
+  );
 
   return (
     <div className="min-h-screen bg-ink-50 dark:bg-ink-950">
@@ -82,157 +139,68 @@ export function AppShell({
           </Link>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Main">
-          {groups.map((g, gi) => (
-            <div key={gi} className={gi > 0 ? 'mt-6' : ''}>
-              {g.title && <p className="eyebrow mb-2 px-3">{g.title}</p>}
-              <ul className="space-y-0.5">
-                {g.items.map((item) => {
-                  const active = isActive(item, pathname);
-                  return (
-                    <li key={item.to}>
-                      <Link
-                        to={item.to}
-                        aria-current={active ? 'page' : undefined}
-                        className={[
-                          'group flex items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors',
-                          active
-                            ? 'bg-brand-50 text-brand-800 dark:bg-brand-950/50 dark:text-brand-300'
-                            : 'text-ink-600 hover:bg-ink-50 hover:text-ink-900 dark:text-ink-300 dark:hover:bg-ink-800 dark:hover:text-white',
-                        ].join(' ')}
-                      >
-                        <Icon
-                          name={item.icon}
-                          size={18}
-                          className={active ? 'text-brand-700 dark:text-brand-400' : 'text-ink-400 group-hover:text-ink-600 dark:text-ink-500 dark:group-hover:text-ink-300'}
-                        />
-                        {item.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
-
-        {footer && <div className="px-3 pb-3">{footer}</div>}
-
-        <div className="border-t border-ink-100 p-3 dark:border-ink-800">
-          <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-900 text-sm font-bold text-white dark:bg-white dark:text-ink-900">
-              {initial}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-ink-900 dark:text-white">{display}</p>
-              <p className="truncate text-xs text-ink-500 dark:text-ink-400">{roleLabel}</p>
-            </div>
-            <ThemeToggleButton className="h-8 w-8" />
-          </div>
-          <button
-            onClick={() => void signOut()}
-            className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium text-ink-500 transition-colors hover:bg-ink-50 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-white"
-          >
-            <Icon name="logout" size={16} />
-            Sign out
-          </button>
-        </div>
+        {sidebarBody}
       </aside>
 
       {/* ── Phone top bar ───────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-ink-100 bg-white/95 px-4 backdrop-blur md:hidden dark:border-ink-800 dark:bg-ink-900/95">
-        <Link to={homeTo} aria-label="Schoolhunt home">
-          <Logo size={24} />
-        </Link>
-        <div className="flex items-center gap-1">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-ink-100 bg-white/95 px-2 backdrop-blur md:hidden dark:border-ink-800 dark:bg-ink-900/95">
+        <button
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          aria-controls="phone-menu"
+          className="flex h-11 items-center gap-2 rounded-lg px-2.5 text-ink-800 hover:bg-ink-50 active:bg-ink-100 dark:text-ink-100 dark:hover:bg-ink-800"
+        >
+          <Icon name="menu" size={24} strokeWidth={2} />
+          <span className="text-[15px] font-semibold">{current?.label ?? 'Menu'}</span>
+        </button>
+        <div className="ml-auto flex items-center gap-1 pr-1">
           <ThemeToggleButton />
-          <button
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-label="Account and more"
-            aria-expanded={menuOpen}
-            className="ml-1 flex h-9 w-9 items-center justify-center rounded-full bg-ink-900 text-sm font-bold text-white dark:bg-white dark:text-ink-900"
-          >
-            {initial}
-          </button>
+          <Link to={homeTo} aria-label="Schoolhunt home" className="flex h-9 w-9 items-center justify-center">
+            <LogoMark size={26} />
+          </Link>
         </div>
       </header>
 
-      {/* Phone "more" sheet: every page plus sign out */}
-      {menuOpen && (
-        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button aria-label="Close menu" className="absolute inset-0 bg-ink-950/40" onClick={() => setMenuOpen(false)} />
-          <div className="absolute inset-x-0 top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto rounded-b-2xl border-b border-ink-100 bg-white p-3 shadow-pop dark:border-ink-800 dark:bg-ink-900">
-            <div className="flex items-center gap-3 px-3 pb-3 pt-1">
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-semibold text-ink-900 dark:text-white">{display}</p>
-                <p className="text-xs text-ink-500 dark:text-ink-400">{roleLabel}{fullName && username ? ` · ${username}` : ''}</p>
-              </div>
-            </div>
-            <ul className="border-t border-ink-100 pt-2 dark:border-ink-800">
-              {all.map((item) => {
-                const active = isActive(item, pathname);
-                return (
-                  <li key={item.to}>
-                    <Link
-                      to={item.to}
-                      className={[
-                        'flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium',
-                        active ? 'bg-brand-50 text-brand-800 dark:bg-brand-950/50 dark:text-brand-300' : 'text-ink-700 dark:text-ink-200',
-                      ].join(' ')}
-                    >
-                      <Icon name={item.icon} size={19} className={active ? 'text-brand-700 dark:text-brand-400' : 'text-ink-400'} />
-                      {item.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+      {/* Phone menu: the sidebar, sliding in from the left */}
+      <div
+        className={`fixed inset-0 z-50 md:hidden ${menuOpen ? 'visible' : 'invisible delay-200'}`}
+        aria-hidden={!menuOpen}
+      >
+        <button
+          tabIndex={-1}
+          aria-label="Close menu"
+          onClick={() => setMenuOpen(false)}
+          className={`absolute inset-0 bg-ink-950/50 transition-opacity duration-200 ${menuOpen ? 'opacity-100' : 'opacity-0'}`}
+        />
+        <aside
+          id="phone-menu"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          className={`absolute inset-y-0 left-0 flex w-[84%] max-w-[300px] flex-col bg-white shadow-pop transition-transform duration-200 ease-out dark:bg-ink-900 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        >
+          <div className="flex h-14 items-center justify-between border-b border-ink-100 pl-5 pr-2 dark:border-ink-800">
+            <Logo size={24} />
             <button
-              onClick={() => void signOut()}
-              className="mt-2 flex w-full items-center gap-3 rounded-lg border-t border-ink-100 px-3 py-3 text-[15px] font-medium text-red-600 dark:border-ink-800 dark:text-red-400"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Close menu"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-ink-500 hover:bg-ink-50 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-white"
             >
-              <Icon name="logout" size={19} />
-              Sign out
+              <Icon name="x" size={22} />
             </button>
           </div>
-        </div>
-      )}
+          {sidebarBody}
+        </aside>
+      </div>
 
       {/* ── Content ─────────────────────────────────────────────────────── */}
       <main className="min-w-0 md:pl-[248px]">
-        <div className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-12 lg:px-10 lg:pt-10">
+        <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6 md:pb-12 lg:px-10 lg:pt-10">
           <Outlet />
         </div>
       </main>
 
-      {/* ── Phone tab bar ───────────────────────────────────────────────── */}
-      {tabs.length > 0 && (
-        <nav
-          aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-ink-800 dark:bg-ink-900/95"
-        >
-          <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-            {tabs.map((item) => {
-              const active = isActive(item, pathname);
-              return (
-                <li key={item.to}>
-                  <Link
-                    to={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    className={[
-                      'flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-semibold',
-                      active ? 'text-brand-700 dark:text-brand-400' : 'text-ink-500 dark:text-ink-400',
-                    ].join(' ')}
-                  >
-                    <Icon name={item.icon} size={21} strokeWidth={active ? 2.1 : 1.75} />
-                    {item.short ?? item.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      )}
     </div>
   );
 }

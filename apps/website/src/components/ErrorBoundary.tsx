@@ -91,7 +91,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <button
               onClick={() => window.location.reload()}
               style={{
-                background: '#1d4ed8',
+                background: '#087550',
                 color: '#fff',
                 border: 'none',
                 borderRadius: '8px',
