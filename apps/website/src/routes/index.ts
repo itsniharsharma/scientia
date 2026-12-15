@@ -9,7 +9,6 @@ export const ROUTES = {
 
   // Teacher portal
   TEACHER_TESTS: '/teacher/tests',
-  TEACHER_TEST_NEW: '/teacher/tests/new',
   TEACHER_TEST: (id: string) => `/teacher/tests/${id}` as const,
   TEACHER_TEST_REVIEW: (id: string) => `/teacher/tests/${id}/review` as const,
   TEACHER_TEST_ANALYTICS: (id: string) => `/teacher/tests/${id}/analytics` as const,

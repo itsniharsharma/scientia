@@ -79,7 +79,8 @@ export function AppRouter() {
             <Route path="/teacher/batches/:batchId" element={<BatchDetailPage />} />
             <Route path="/teacher/batches/:batchId/tests/new" element={<TestCreatePage />} />
             <Route path="/teacher/tests" element={<TestListPage />} />
-            <Route path="/teacher/tests/new" element={<TestCreatePage />} />
+            {/* Tests are created from inside a batch only; old links land on Batches. */}
+            <Route path="/teacher/tests/new" element={<Navigate to="/teacher/batches" replace />} />
             <Route path="/teacher/tests/:testId" element={<TestDetailPage />} />
             <Route path="/teacher/tests/:testId/review" element={<TestReviewPage />} />
             <Route path="/teacher/tests/:testId/analytics" element={<TestAnalyticsPage />} />

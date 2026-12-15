@@ -50,19 +50,15 @@ export function TestRow({ test, onDelete, hideBatch = false }: { test: TestDto; 
             {d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
           </span>
         </div>
-        <p className="mt-1 truncate text-[13px] text-ink-500 sm:hidden dark:text-ink-400">
-          {[!hideBatch && test.batchName, `${test.questionCount} Qs · ${test.durationMinutes} min`].filter(Boolean).join(' · ')}
-        </p>
+        {!hideBatch && test.batchName && (
+          <p className="mt-1 truncate text-[13px] text-ink-500 sm:hidden dark:text-ink-400">{test.batchName}</p>
+        )}
         <p className="mt-1 hidden flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-500 sm:flex dark:text-ink-400">
           <span className={status.cls}>{status.label}</span>
           {!hideBatch && test.batchName && <span className="truncate">{test.batchName}</span>}
           <span aria-hidden="true">·</span>
           <span className="tabular">
             {d.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="tabular">
-            {test.questionCount} Qs · {test.durationMinutes} min
           </span>
         </p>
       </div>
@@ -123,12 +119,7 @@ export function TestListPage() {
     <div>
       <PageHeader
         title="Tests"
-        subtitle="Every test across your batches."
-        actions={
-          <Link to={ROUTES.TEACHER_TEST_NEW} className="btn btn-primary">
-            <Icon name="plus" size={16} /> New test
-          </Link>
-        }
+        subtitle="Every test across your batches. To create one, open a batch."
       />
 
       {isLoading && <LoadingState label="Loading tests" />}
@@ -139,10 +130,10 @@ export function TestListPage() {
         <EmptyState
           icon="clipboard"
           title="No tests yet"
-          body="Create your first test. You can pick questions, set marking and schedule it for a batch."
+          body="Tests are created inside a batch. Open a batch and choose New test."
           action={
-            <Link to={ROUTES.TEACHER_TEST_NEW} className="btn btn-primary">
-              <Icon name="plus" size={16} /> New test
+            <Link to={ROUTES.TEACHER_BATCHES} className="btn btn-primary">
+              <Icon name="layers" size={16} /> Go to batches
             </Link>
           }
         />
