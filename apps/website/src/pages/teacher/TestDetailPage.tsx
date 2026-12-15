@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '../../lib/api-error';
 import type { TestStatus } from '../../types/test';
 import { QuestionContent } from '../../components/QuestionContent';
 import { OptionContent } from '../../components/OptionContent';
+import { Icon } from '../../components/ui/Icon';
 
 const STATUS_BADGE: Record<TestStatus, string> = {
   DRAFT: 'badge-gray',
@@ -21,8 +22,8 @@ const STATUS_TRANSITIONS: Record<TestStatus, TestStatus | null> = {
 };
 
 const STATUS_ACTION_LABEL: Record<TestStatus, string> = {
-  DRAFT: 'Mark as Scheduled',
-  SCHEDULED: 'Mark as Completed',
+  DRAFT: 'Mark scheduled',
+  SCHEDULED: 'Mark completed',
   COMPLETED: '',
 };
 
@@ -72,40 +73,35 @@ export function TestDetailPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <Link
-            to={ROUTES.TEACHER_TESTS}
-            className="text-sm text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100"
-          >
-            ← Tests
-          </Link>
-          <div className="mt-2 flex items-center gap-3">
-            <h1 className="page-title">{test.name}</h1>
-            <span
-              className={`badge ${STATUS_BADGE[test.status]}`}
-            >
+      {/* Header: stacked on phones (title, then buttons side by side); one row from sm up. */}
+      <div className="mb-6">
+        <Link
+          to={ROUTES.TEACHER_TESTS}
+          className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-white"
+        >
+          <Icon name="arrowLeft" size={15} /> Tests
+        </Link>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="page-title break-words">{test.name}</h1>
+            <span className={`badge mt-2 ${STATUS_BADGE[test.status]}`}>
               {test.status.charAt(0) + test.status.slice(1).toLowerCase()}
             </span>
           </div>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={() => navigate(ROUTES.TEACHER_TEST_REVIEW(test.id))}
-            className="rounded-xl border border-ink-200 px-4 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 transition-colors dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800"
-          >
-            Edit Questions
-          </button>
-          {nextStatus && !test.locked && (
-            <button
-              onClick={() => updateMutation.mutate(nextStatus)}
-              disabled={updateMutation.isPending}
-              className="rounded-xl bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50 transition-colors dark:bg-brand-600 dark:hover:bg-brand-700"
-            >
-              {STATUS_ACTION_LABEL[test.status]}
+          <div className={`grid gap-2 sm:flex sm:shrink-0 ${nextStatus && !test.locked ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            <button onClick={() => navigate(ROUTES.TEACHER_TEST_REVIEW(test.id))} className="btn btn-secondary">
+              Edit questions
             </button>
-          )}
+            {nextStatus && !test.locked && (
+              <button
+                onClick={() => updateMutation.mutate(nextStatus)}
+                disabled={updateMutation.isPending}
+                className="btn btn-primary"
+              >
+                {STATUS_ACTION_LABEL[test.status]}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -123,7 +119,7 @@ export function TestDetailPage() {
       )}
 
       {/* Metadata */}
-      <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:mb-8 sm:grid-cols-4 sm:gap-4">
         {[
           ['Questions', String(test.questionCount)],
           ['Duration', `${test.durationMinutes} min`],
@@ -132,7 +128,7 @@ export function TestDetailPage() {
         ].map(([label, value]) => (
           <div key={label} className="card p-4">
             <p className="text-xs text-ink-400 font-medium uppercase tracking-wide dark:text-ink-500">{label}</p>
-            <p className="mt-1 text-base font-bold text-ink-900 dark:text-white">{value}</p>
+            <p className="mt-1 text-[15px] font-bold text-ink-900 sm:text-base dark:text-white">{value}</p>
           </div>
         ))}
       </div>
@@ -148,15 +144,15 @@ export function TestDetailPage() {
 
       {/* Questions */}
       <div className="card">
-        <div className="border-b border-ink-100 px-6 py-4 dark:border-ink-700">
+        <div className="border-b border-ink-100 px-4 py-4 sm:px-6 dark:border-ink-700">
           <h2 className="section-title">
             Questions ({test.questions.length})
           </h2>
         </div>
         <div className="divide-y divide-ink-50 dark:divide-ink-700">
           {test.questions.map((q, i) => (
-            <div key={q.id} className="px-6 py-4">
-              <div className="flex items-start gap-4">
+            <div key={q.id} className="px-4 py-4 sm:px-6">
+              <div className="flex items-start gap-3 sm:gap-4">
                 <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink-100 text-xs font-bold text-ink-600 dark:bg-ink-700 dark:text-ink-300">
                   {i + 1}
                 </span>
@@ -241,7 +237,7 @@ function MarkingSchemeCard(props: {
     'w-16 rounded-lg border border-ink-200 bg-white px-2 py-1.5 text-sm text-ink-900 disabled:opacity-60 dark:border-ink-700 dark:bg-ink-900 dark:text-white';
 
   return (
-    <div className="card mb-8 p-5">
+    <div className="card mb-6 p-4 sm:mb-8 sm:p-5">
       <h2 className="section-title">Marking</h2>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-ink-600 dark:text-ink-300">
         <label className="flex items-center gap-2">

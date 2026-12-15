@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { lazyPage } from '../lib/lazy-page';
 import { Routes, Route, Navigate } from 'react-router-dom';
 
 // Layouts and route guards are always needed — keep eager
@@ -14,36 +15,36 @@ import { TeacherLoginPage } from '../pages/auth/TeacherLoginPage';
 import { StudentLoginPage } from '../pages/auth/StudentLoginPage';
 
 // ── Lazy-loaded page chunks (split by route) ──────────────────────────────────
-const AboutPage         = lazy(() => import('../pages/about/AboutPage').then(m => ({ default: m.AboutPage })));
-const InstitutesPage    = lazy(() => import('../pages/institutes/InstitutesPage').then(m => ({ default: m.InstitutesPage })));
-const ContactPage       = lazy(() => import('../pages/contact/ContactPage').then(m => ({ default: m.ContactPage })));
-const SignupPage        = lazy(() => import('../pages/signup/SignupPage').then(m => ({ default: m.SignupPage })));
+const AboutPage         = lazyPage(() => import('../pages/about/AboutPage').then(m => ({ default: m.AboutPage })));
+const InstitutesPage    = lazyPage(() => import('../pages/institutes/InstitutesPage').then(m => ({ default: m.InstitutesPage })));
+const ContactPage       = lazyPage(() => import('../pages/contact/ContactPage').then(m => ({ default: m.ContactPage })));
+const SignupPage        = lazyPage(() => import('../pages/signup/SignupPage').then(m => ({ default: m.SignupPage })));
 
 // Teacher portal
-const TestListPage      = lazy(() => import('../pages/teacher/TestListPage').then(m => ({ default: m.TestListPage })));
-const TestCreatePage    = lazy(() => import('../pages/teacher/TestCreatePage').then(m => ({ default: m.TestCreatePage })));
-const TestDetailPage    = lazy(() => import('../pages/teacher/TestDetailPage').then(m => ({ default: m.TestDetailPage })));
-const TestReviewPage    = lazy(() => import('../pages/teacher/TestReviewPage').then(m => ({ default: m.TestReviewPage })));
-const TestAnalyticsPage = lazy(() => import('../pages/teacher/TestAnalyticsPage').then(m => ({ default: m.TestAnalyticsPage })));
-const BatchesPage       = lazy(() => import('../pages/teacher/BatchesPage'));
-const BatchDetailPage   = lazy(() => import('../pages/teacher/BatchDetailPage'));
-const OrganisationPage  = lazy(() => import('../pages/teacher/OrganisationPage'));
-const SchoolPage        = lazy(() => import('../pages/teacher/SchoolPage'));
-const TeacherProfilePage = lazy(() => import('../pages/teacher/TeacherProfilePage'));
+const TestListPage      = lazyPage(() => import('../pages/teacher/TestListPage').then(m => ({ default: m.TestListPage })));
+const TestCreatePage    = lazyPage(() => import('../pages/teacher/TestCreatePage').then(m => ({ default: m.TestCreatePage })));
+const TestDetailPage    = lazyPage(() => import('../pages/teacher/TestDetailPage').then(m => ({ default: m.TestDetailPage })));
+const TestReviewPage    = lazyPage(() => import('../pages/teacher/TestReviewPage').then(m => ({ default: m.TestReviewPage })));
+const TestAnalyticsPage = lazyPage(() => import('../pages/teacher/TestAnalyticsPage').then(m => ({ default: m.TestAnalyticsPage })));
+const BatchesPage       = lazyPage(() => import('../pages/teacher/BatchesPage'));
+const BatchDetailPage   = lazyPage(() => import('../pages/teacher/BatchDetailPage'));
+const OrganisationPage  = lazyPage(() => import('../pages/teacher/OrganisationPage'));
+const SchoolPage        = lazyPage(() => import('../pages/teacher/SchoolPage'));
+const TeacherProfilePage = lazyPage(() => import('../pages/teacher/TeacherProfilePage'));
 
 // Student portal
-const DashboardPage        = lazy(() => import('../pages/student/DashboardPage').then(m => ({ default: m.DashboardPage })));
-const StudentTestsPage     = lazy(() => import('../pages/student/StudentTestsPage').then(m => ({ default: m.StudentTestsPage })));
-const InstructionsPage     = lazy(() => import('../pages/student/InstructionsPage').then(m => ({ default: m.InstructionsPage })));
-const ExamRunnerPage       = lazy(() => import('../pages/student/ExamRunnerPage').then(m => ({ default: m.ExamRunnerPage })));
-const ResultPage           = lazy(() => import('../pages/student/ResultPage').then(m => ({ default: m.ResultPage })));
-const AttemptReviewPage    = lazy(() => import('../pages/student/AttemptReviewPage').then(m => ({ default: m.AttemptReviewPage })));
-const StudentBatchesPage   = lazy(() => import('../pages/student/StudentBatchesPage'));
-const StudentBatchDetailPage = lazy(() => import('../pages/student/StudentBatchDetailPage'));
-const CommunityPage        = lazy(() => import('../pages/student/CommunityPage'));
-const UpcomingTestsPage    = lazy(() => import('../pages/student/UpcomingTestsPage'));
-const RecentTestsPage      = lazy(() => import('../pages/student/RecentTestsPage'));
-const StudentProfilePage   = lazy(() => import('../pages/student/StudentProfilePage'));
+const DashboardPage        = lazyPage(() => import('../pages/student/DashboardPage').then(m => ({ default: m.DashboardPage })));
+const StudentTestsPage     = lazyPage(() => import('../pages/student/StudentTestsPage').then(m => ({ default: m.StudentTestsPage })));
+const InstructionsPage     = lazyPage(() => import('../pages/student/InstructionsPage').then(m => ({ default: m.InstructionsPage })));
+const ExamRunnerPage       = lazyPage(() => import('../pages/student/ExamRunnerPage').then(m => ({ default: m.ExamRunnerPage })));
+const ResultPage           = lazyPage(() => import('../pages/student/ResultPage').then(m => ({ default: m.ResultPage })));
+const AttemptReviewPage    = lazyPage(() => import('../pages/student/AttemptReviewPage').then(m => ({ default: m.AttemptReviewPage })));
+const StudentBatchesPage   = lazyPage(() => import('../pages/student/StudentBatchesPage'));
+const StudentBatchDetailPage = lazyPage(() => import('../pages/student/StudentBatchDetailPage'));
+const CommunityPage        = lazyPage(() => import('../pages/student/CommunityPage'));
+const UpcomingTestsPage    = lazyPage(() => import('../pages/student/UpcomingTestsPage'));
+const RecentTestsPage      = lazyPage(() => import('../pages/student/RecentTestsPage'));
+const StudentProfilePage   = lazyPage(() => import('../pages/student/StudentProfilePage'));
 
 function PageLoader() {
   return (

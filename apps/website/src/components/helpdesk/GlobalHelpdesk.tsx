@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { lazyPage } from '../../lib/lazy-page';
 import { matchPath, useLocation } from 'react-router-dom';
 import { HelpdeskTrigger } from './HelpdeskTrigger';
 import { useHelpdeskChat } from './useHelpdeskChat';
@@ -7,7 +8,7 @@ import { HELPDESK_TOGGLE_EVENT } from './toggle';
 // The trigger button must load instantly on every route; the full chat
 // surface (markdown rendering, message list, composer) is only needed once
 // a user actually opens it.
-const HelpdeskPanel = lazy(() => import('./HelpdeskPanel').then((m) => ({ default: m.HelpdeskPanel })));
+const HelpdeskPanel = lazyPage(() => import('./HelpdeskPanel').then((m) => ({ default: m.HelpdeskPanel })));
 
 /**
  * Mounted once at the application root (see App.tsx), outside <Routes> —

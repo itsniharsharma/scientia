@@ -14,6 +14,7 @@ import { getApiErrorMessage } from '../../lib/api-error';
 import type { TestQuestionDto, TestOptionSnapshot, ReplacementPoolQuestion } from '../../types/test';
 import { QuestionEditor } from '../../components/QuestionEditor';
 import { QuestionContent } from '../../components/QuestionContent';
+import { Icon } from '../../components/ui/Icon';
 
 type QuestionEdit = {
   questionText?: string;
@@ -90,8 +91,8 @@ function QuestionCard({
 
   return (
     <div className="card overflow-hidden">
-      {/* Card header */}
-      <div className="flex items-center gap-3 px-5 py-4">
+      {/* Card header. Phones: the question gets two lines and the actions become icons. */}
+      <div className="flex items-center gap-2.5 px-3 py-3.5 sm:gap-3 sm:px-5 sm:py-4">
         <div className="flex shrink-0 flex-col gap-0.5">
           <button
             onClick={onMoveUp}
@@ -114,7 +115,7 @@ function QuestionCard({
           {index + 1}
         </span>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-ink-800 truncate dark:text-ink-100">
+          <p className="line-clamp-2 break-words text-sm font-medium text-ink-800 sm:line-clamp-1 dark:text-ink-100">
             {question.questionText
               ? question.questionText
               : question.questionImageUrl
@@ -129,20 +130,25 @@ function QuestionCard({
             {question.latexContent && ' · has LaTeX'}
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             onClick={() => setExpanded((e) => !e)}
-            className="rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-semibold text-ink-600 hover:bg-ink-50 transition-colors dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-700"
+            aria-label={expanded ? 'Collapse' : `Edit question ${index + 1}`}
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-ink-200 text-xs font-semibold text-ink-600 transition-colors hover:bg-ink-50 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-700"
           >
-            {expanded ? 'Collapse' : 'Edit'}
+            <Icon name={expanded ? 'chevronDown' : 'edit'} size={16} className="sm:hidden" />
+            <span className="hidden sm:inline">{expanded ? 'Collapse' : 'Edit'}</span>
           </button>
-          <button
-            onClick={onDelete}
-            hidden={locked}
-            className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-50 transition-colors dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
-          >
-            Remove
-          </button>
+          {!locked && (
+            <button
+              onClick={onDelete}
+              aria-label={`Remove question ${index + 1}`}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-xs font-semibold text-red-500 transition-colors hover:bg-red-50 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
+            >
+              <Icon name="trash" size={16} className="sm:hidden" />
+              <span className="hidden sm:inline">Remove</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -474,35 +480,31 @@ export function TestReviewPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <Link
-            to={ROUTES.TEACHER_TEST(testId!)}
-            className="text-sm text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100"
-          >
-            ← {test.name}
-          </Link>
-          <h1 className="page-title mt-2">
-            Review Questions
-          </h1>
-          <p className="mt-1 text-sm text-ink-500 dark:text-ink-400">
-            {sortedQuestions.length} questions
-          </p>
-        </div>
-        <div className="flex gap-2 shrink-0 flex-wrap" hidden={test.locked}>
-          <button
-            onClick={() => setShowCreate(true)}
-            className="rounded-xl bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 transition-colors dark:bg-brand-600 dark:hover:bg-brand-700"
-          >
-            + Create Question
-          </button>
-          <button
-            onClick={() => setShowReplacement(true)}
-            className="rounded-xl border border-brand-300 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100 transition-colors dark:border-brand-800 dark:bg-brand-950/30 dark:text-brand-400 dark:hover:bg-brand-950/50"
-          >
-            + Add from Bank
-          </button>
+      {/* Header: stacked on phones (title, then buttons side by side); one row from sm up. */}
+      <div className="mb-6">
+        <Link
+          to={ROUTES.TEACHER_TEST(testId!)}
+          className="mb-3 inline-flex max-w-full items-center gap-1.5 text-[13px] font-medium text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-white"
+        >
+          <Icon name="arrowLeft" size={15} className="shrink-0" />
+          <span className="truncate">{test.name}</span>
+        </Link>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="page-title">Review questions</h1>
+            <p className="page-subtitle">{sortedQuestions.length} questions</p>
+          </div>
+          {/* Hidden once students have started: questions can't be added then. */}
+          {!test.locked && (
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+              <button onClick={() => setShowCreate(true)} className="btn btn-primary">
+                <Icon name="plus" size={16} /> Create question
+              </button>
+              <button onClick={() => setShowReplacement(true)} className="btn btn-secondary">
+                <Icon name="plus" size={16} /> Add from bank
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
