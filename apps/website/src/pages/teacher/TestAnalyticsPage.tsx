@@ -177,7 +177,6 @@ export function TestAnalyticsPage() {
     <div className="space-y-6">
       <PageHeader
         back={{ to: ROUTES.TEACHER_TESTS, label: 'Tests' }}
-        eyebrow="Analytics"
         title={test.name}
         subtitle={inProgress.length > 0 ? `${inProgress.length} writing now` : undefined}
         actions={

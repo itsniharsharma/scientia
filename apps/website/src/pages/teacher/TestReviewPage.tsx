@@ -487,7 +487,7 @@ export function TestReviewPage() {
             Review Questions
           </h1>
           <p className="mt-1 text-sm text-ink-500 dark:text-ink-400">
-            {sortedQuestions.length} questions &middot; edits only affect this test, not the question bank.
+            {sortedQuestions.length} questions
           </p>
         </div>
         <div className="flex gap-2 shrink-0 flex-wrap" hidden={test.locked}>

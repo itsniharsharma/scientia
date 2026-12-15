@@ -57,7 +57,6 @@ export default function BatchDetailPage() {
       <PageHeader
         back={{ to: ROUTES.TEACHER_BATCHES, label: 'Batches' }}
         title={data.name}
-        subtitle={`${data.students.length} student${data.students.length === 1 ? '' : 's'} · ${data.tests.length} test${data.tests.length === 1 ? '' : 's'}`}
         actions={newTest}
       />
 
