@@ -33,7 +33,7 @@ export function ExamMock() {
         <span className="h-2.5 w-2.5 rounded-full bg-ink-200 dark:bg-ink-700" />
         <span className="h-2.5 w-2.5 rounded-full bg-ink-200 dark:bg-ink-700" />
         <span className="ml-3 h-5 flex-1 rounded-md bg-white text-[10px] leading-5 text-ink-400 ring-1 ring-ink-100 dark:bg-ink-900 dark:ring-ink-800">
-          <span className="pl-2">Schoolhunt · Exam in progress</span>
+          <span className="pl-2">Scientia · Exam in progress</span>
         </span>
       </div>
       <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3 dark:border-ink-800">

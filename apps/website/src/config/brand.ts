@@ -1,10 +1,9 @@
-// Platform identity. Schoolhunt is the platform; Scientia, MTS and the rest
-// are institutes on it — never use an institute's name as the brand.
+// Platform identity: the name shown across the site. Change it here.
 //
 // Contact details are optional: anything left null is simply not shown.
-// Fill them in once Schoolhunt's real email/phone exist.
+// Fill them in once Scientia's real email/phone exist.
 export const BRAND = {
-  name: 'Schoolhunt',
+  name: 'Scientia',
   tagline: 'Exams for every institute',
   description:
     'One platform for schools, coaching institutes and tuition centres to run batches, conduct online tests and track every student.',

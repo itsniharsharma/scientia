@@ -22,7 +22,7 @@ function classifyError(err: unknown): string {
   // Never surface internal error detail (stack traces, provider names,
   // secrets) — always a safe, generic, user-facing message.
   if (status === 401 || status === 403) {
-    return 'Please log in to use the Schoolhunt Helpdesk.';
+    return 'Please log in to use the Scientia Helpdesk.';
   }
   if (status === 400) {
     return "That question couldn't be sent — try rephrasing it.";

@@ -942,7 +942,7 @@ export async function handleDocument(ctx: BotContext): Promise<void> {
   if (!document) return;
 
   if (document.mime_type !== 'application/pdf') {
-    await ctx.reply('📄 Only PDF documents are accepted for the Schoolhunt knowledge base.');
+    await ctx.reply('📄 Only PDF documents are accepted for the Scientia knowledge base.');
     return;
   }
 

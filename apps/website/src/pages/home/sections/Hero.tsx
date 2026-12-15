@@ -27,7 +27,7 @@ function CompactHero() {
           </h1>
 
           <p className="mx-auto mt-6 max-w-[330px] text-[16px] leading-relaxed text-ink-600 dark:text-ink-300">
-            You set the paper. Schoolhunt times it, marks it and ranks every student the moment it ends.
+            You set the paper. Scientia times it, marks it and ranks every student the moment it ends.
           </p>
 
           <div className="mt-8 grid gap-3">

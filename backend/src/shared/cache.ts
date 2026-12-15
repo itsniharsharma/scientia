@@ -65,7 +65,7 @@ export async function getCached<T>(
 /**
  * Delete one or more cache keys.
  * Errors are swallowed — a failed invalidation results in TTL-bounded staleness,
- * which is acceptable for all cached surfaces in Schoolhunt.
+ * which is acceptable for all cached surfaces in Scientia.
  */
 export async function invalidate(...keys: string[]): Promise<void> {
   if (redis === null || keys.length === 0) return;

@@ -1,6 +1,6 @@
 import { BRAND } from '../../config/brand';
 
-/** Schoolhunt mark: a green tile with an "S" and a saffron dot. */
+/** Scientia mark: a green tile with an "S" and a saffron dot. */
 export function LogoMark({ size = 28, className = '' }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className={`shrink-0 ${className}`}>

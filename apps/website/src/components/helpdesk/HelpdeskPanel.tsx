@@ -32,7 +32,7 @@ export function HelpdeskPanel({ messages, isSubmitting, onSubmit, onRetry, onClo
       ref={panelRef}
       role="dialog"
       aria-modal="false"
-      aria-label="Schoolhunt Helpdesk"
+      aria-label="Scientia Helpdesk"
       className={[
         'fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xl',
         'dark:border-ink-700 dark:bg-ink-900',
@@ -44,12 +44,12 @@ export function HelpdeskPanel({ messages, isSubmitting, onSubmit, onRetry, onClo
       {/* Header */}
       <div className="flex items-start justify-between border-b border-ink-100 px-4 py-3.5 dark:border-ink-800">
         <div>
-          <h2 className="text-sm font-bold text-ink-900 dark:text-white">Schoolhunt Helpdesk</h2>
+          <h2 className="text-sm font-bold text-ink-900 dark:text-white">Scientia Helpdesk</h2>
           <p className="mt-0.5 text-xs text-ink-500 dark:text-ink-400">Knowledge, whenever you need it.</p>
         </div>
         <button
           onClick={onClose}
-          aria-label="Close Schoolhunt Helpdesk"
+          aria-label="Close Scientia Helpdesk"
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-600 dark:text-ink-500 dark:hover:bg-ink-800 dark:hover:text-ink-300"
         >
           <CloseIcon />

@@ -17,7 +17,7 @@ export function AuthLayout() {
       {/* Brand panel */}
       <aside className="relative hidden w-[44%] max-w-[620px] flex-col justify-between overflow-hidden bg-ink-950 p-12 text-white lg:flex xl:p-16">
         <div aria-hidden="true" className="absolute -right-40 top-1/3 h-[520px] w-[520px] rounded-full bg-brand-600/20 blur-[120px]" />
-        <Link to={ROUTES.HOME} className="relative" aria-label="Schoolhunt home">
+        <Link to={ROUTES.HOME} className="relative" aria-label="Scientia home">
           <Logo inverted />
         </Link>
         <div className="relative">
@@ -43,7 +43,7 @@ export function AuthLayout() {
       {/* Form */}
       <div className="flex min-h-[100dvh] flex-1 flex-col">
         <div className="flex h-16 items-center justify-between px-5 sm:px-8">
-          <Link to={ROUTES.HOME} className="lg:invisible" aria-label="Schoolhunt home">
+          <Link to={ROUTES.HOME} className="lg:invisible" aria-label="Scientia home">
             <Logo />
           </Link>
           <ThemeToggleButton />

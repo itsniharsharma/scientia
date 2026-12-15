@@ -57,7 +57,7 @@ export function InstituteCard({
           <dd>{plural(institute.studentCount, 'student')}</dd>
         </div>
         <div>
-          <dt className="sr-only">On Schoolhunt since</dt>
+          <dt className="sr-only">On Scientia since</dt>
           <dd>Since {since}</dd>
         </div>
       </dl>

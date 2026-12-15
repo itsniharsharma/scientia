@@ -26,7 +26,7 @@ export function LoginPage() {
   return (
     <div className="flex h-full items-center justify-center bg-gray-950">
       <div className="w-full max-w-sm rounded-xl bg-gray-900 p-8 shadow-2xl">
-        <h1 className="mb-1 text-xl font-semibold text-white">Schoolhunt Admin</h1>
+        <h1 className="mb-1 text-xl font-semibold text-white">Scientia Admin</h1>
         <p className="mb-6 text-sm text-gray-400">Sign in with your teacher account</p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">

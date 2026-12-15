@@ -137,7 +137,7 @@ export function AppShell({
       {/* ── Desktop sidebar ─────────────────────────────────────────────── */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-ink-100 bg-white md:flex dark:border-ink-800 dark:bg-ink-900">
         <div className="flex h-16 items-center px-5">
-          <Link to={homeTo} aria-label="Schoolhunt home">
+          <Link to={homeTo} aria-label="Scientia home">
             <Logo size={26} />
           </Link>
         </div>

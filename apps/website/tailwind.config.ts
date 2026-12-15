@@ -1,6 +1,6 @@
 import type { Config } from 'tailwindcss';
 
-// Schoolhunt design tokens. Change the brand here and the whole app follows.
+// Scientia design tokens. Change the brand here and the whole app follows.
 const config: Config = {
   darkMode: 'class',
   content: ['./index.html', './src/**/*.{ts,tsx}'],

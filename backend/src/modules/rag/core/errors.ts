@@ -25,7 +25,7 @@ export class ParseError extends AppError {
 // API response — it exposes which third-party providers back the system and
 // their account/quota state. So the client-facing message is a safe,
 // generic one; the real detail travels as `cause` for errorHandler to log.
-const UPSTREAM_UNAVAILABLE_MESSAGE = 'The Schoolhunt Helpdesk is temporarily unavailable. Please try again shortly.';
+const UPSTREAM_UNAVAILABLE_MESSAGE = 'The Scientia Helpdesk is temporarily unavailable. Please try again shortly.';
 
 export class EmbeddingError extends AppError {
   constructor(detail: string) {

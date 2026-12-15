@@ -12,7 +12,7 @@ export function HelpdeskTrigger({ isOpen, onClick }: { isOpen: boolean; onClick:
   return (
     <button
       onClick={onClick}
-      aria-label={isOpen ? 'Close Schoolhunt Helpdesk' : 'Open Schoolhunt Helpdesk'}
+      aria-label={isOpen ? 'Close Scientia Helpdesk' : 'Open Scientia Helpdesk'}
       aria-expanded={isOpen}
       style={{ bottom: 'calc(1.25rem + var(--fab-offset, 0px))' }}
       className={[

@@ -21,7 +21,7 @@ function Sidebar() {
     <aside className="flex h-full w-52 flex-shrink-0 flex-col bg-gray-900">
       <div className="flex h-14 items-center px-5">
         <span className="text-base font-semibold text-white tracking-tight">
-          Schoolhunt
+          Scientia
         </span>
       </div>
       {username && (

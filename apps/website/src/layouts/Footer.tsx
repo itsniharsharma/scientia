@@ -9,7 +9,7 @@ const COLUMNS = [
     title: 'Platform',
     links: [
       { to: ROUTES.SIGNUP, label: 'Register your institute' },
-      { to: ROUTES.INSTITUTES, label: 'Institutes on Schoolhunt' },
+      { to: ROUTES.INSTITUTES, label: 'Institutes on Scientia' },
       { to: ROUTES.SIGNUP, label: 'Create a student account' },
     ],
   },
@@ -35,7 +35,7 @@ export function Footer() {
       <Container>
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-12 sm:py-16 md:grid-cols-[1.4fr_repeat(3,1fr)] md:gap-12">
           <div className="col-span-2 md:col-span-1">
-            <Link to={ROUTES.HOME} aria-label="Schoolhunt home">
+            <Link to={ROUTES.HOME} aria-label="Scientia home">
               <Logo inverted />
             </Link>
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-ink-400">{BRAND.description}</p>

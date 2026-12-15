@@ -37,7 +37,7 @@ export function Features() {
         <div className="space-y-16 sm:space-y-32">
           <Row
             title="A fair paper in minutes."
-            body="Pick chapters and Schoolhunt draws a balanced paper from the question bank. Or upload your own, diagrams and all."
+            body="Pick chapters and Scientia draws a balanced paper from the question bank. Or upload your own, diagrams and all."
             visual={<BuilderMock />}
           />
           <Row

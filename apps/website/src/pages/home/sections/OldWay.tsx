@@ -20,7 +20,7 @@ export function OldWay() {
               A paper test costs you a week.
             </h2>
             <p className="mt-4 max-w-md text-[17px] sm:mt-5 sm:text-lg leading-relaxed text-ink-600 dark:text-ink-300">
-              With Schoolhunt, the last student submits and the{' '}
+              With Scientia, the last student submits and the{' '}
               <Underline className="text-brand-400">ranks are ready</Underline>.
             </p>
           </div>

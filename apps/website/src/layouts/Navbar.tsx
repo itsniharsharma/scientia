@@ -123,7 +123,7 @@ export function Navbar() {
     >
       <Container>
         <nav className="flex h-16 items-center gap-8">
-          <Link to={ROUTES.HOME} aria-label="Schoolhunt home">
+          <Link to={ROUTES.HOME} aria-label="Scientia home">
             <Logo />
           </Link>
 

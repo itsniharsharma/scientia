@@ -18,7 +18,7 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 
-// Only channels Schoolhunt actually has are listed — set them in config/brand.ts.
+// Only channels Scientia actually has are listed — set them in config/brand.ts.
 const contactInfo = [
   BRAND.contact.email && {
     label: 'Email',
