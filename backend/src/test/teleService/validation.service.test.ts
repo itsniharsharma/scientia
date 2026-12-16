@@ -73,7 +73,8 @@ describe('ValidationService', () => {
   // ── SINGLE ──────────────────────────────────────────────────────────────────
 
   describe('SINGLE answer validation', () => {
-    it.each(['A', 'B', 'C', 'D', 'a', 'b', 'c', 'd', ' A '])(
+    // Options may be typed as letters or as 1–4.
+    it.each(['A', 'B', 'C', 'D', 'a', 'b', 'c', 'd', ' A ', '1', '4'])(
       'accepts "%s"',
       async (ans) => {
         await expect(
@@ -82,7 +83,7 @@ describe('ValidationService', () => {
       },
     );
 
-    it.each(['E', 'AB', '1', '', 'Z', '0', 'true'])(
+    it.each(['E', 'AB', '12', '', 'Z', '0', '5', 'true'])(
       'rejects "%s"',
       async (ans) => {
         await expect(
@@ -95,7 +96,7 @@ describe('ValidationService', () => {
   // ── MULTI ───────────────────────────────────────────────────────────────────
 
   describe('MULTI answer validation', () => {
-    it.each(['AB', 'ABD', 'ABCD', 'BD', 'ac', 'AD'])(
+    it.each(['AB', 'ABD', 'ABCD', 'BD', 'ac', 'AD', '12', '134', 'A2'])(
       'accepts "%s"',
       async (ans) => {
         await expect(
@@ -104,7 +105,8 @@ describe('ValidationService', () => {
       },
     );
 
-    it.each(['', 'AA', 'ABE', 'A1', 'ABCDE', 'AABB'])(
+    // "A1" and "B2" name the same option twice.
+    it.each(['', 'AA', 'ABE', 'A1', 'B2', '11', 'ABCDE', 'AABB', 'A5'])(
       'rejects "%s"',
       async (ans) => {
         await expect(

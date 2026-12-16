@@ -47,6 +47,14 @@ import {
   handlePaperText,
   handlePaperCallback,
 } from './telegram.paper';
+import {
+  inTestMode,
+  cancelTestStep,
+  handleTestPhoto,
+  handleTestText,
+  handleTestCallback,
+} from './telegram.test-upload';
+import { clearTestMode } from './telegram.session';
 
 // ── Internal utilities ────────────────────────────────────────────────────────
 
@@ -644,8 +652,13 @@ export async function handleStart(ctx: BotContext): Promise<void> {
   }
 
   // ── Normal /start flow for linked teachers ────────────────────────────────────
-  // /start always means question-bank uploads; leave /paper mode if in it.
+  // /start always means question-bank uploads; leave /paper and /test modes.
+  if (ctx.session.step === 'TEST_SAVING' || ctx.session.step === 'PAPER_UPLOADING') {
+    await ctx.reply('⏳ Still saving. Please wait until it is done.');
+    return;
+  }
   if (inPaperMode(ctx.session)) ctx.session = clearPaperMode(ctx.session);
+  if (inTestMode(ctx.session)) ctx.session = clearTestMode(ctx.session);
 
   const { subjectId, chapterId, topicId } = ctx.session;
 
@@ -699,6 +712,7 @@ export async function handleHelp(ctx: BotContext): Promise<void> {
     '/current — Show current subject / chapter / topic\n' +
     '/change — Change subject, chapter, or topic\n' +
     '/cancel — Cancel an in-progress upload or creation\n' +
+    '/test — Add questions to a test: school → batch → test, send all the photos at once, then the answers one per line (A · C D · 23)\n' +
     '/paper — Send photos for the picture questions of your uploaded tests\n' +
     '/cleanup — Retry orphaned upload jobs (Admin)\n' +
     '/help — This message',
@@ -764,6 +778,10 @@ export async function handleChange(ctx: BotContext): Promise<void> {
 }
 
 export async function handleCancel(ctx: BotContext): Promise<void> {
+  if (inTestMode(ctx.session)) {
+    await cancelTestStep(ctx);
+    return;
+  }
   if (inPaperMode(ctx.session)) {
     await cancelPaperStep(ctx);
     return;
@@ -801,6 +819,16 @@ export async function handlePhoto(ctx: BotContext): Promise<void> {
     return;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const photos = (ctx.message as any)?.photo as Array<{ file_id: string; file_unique_id: string }> | undefined;
+
+  // /test mode: the photo is a question of the chosen test.
+  if (inTestMode(ctx.session)) {
+    const largest = photos?.[photos.length - 1];
+    if (largest) await handleTestPhoto(ctx, { fileId: largest.file_id, fileUniqueId: largest.file_unique_id });
+    return;
+  }
+
   if (!ctx.session.topicId) {
     const subjects = await getSubjects();
     await ctx.reply(
@@ -811,8 +839,6 @@ export async function handlePhoto(ctx: BotContext): Promise<void> {
   }
 
   // Extract the highest-resolution variant Telegram provides
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const photos = (ctx.message as any)?.photo as Array<{ file_id: string; file_unique_id: string }> | undefined;
   if (!photos?.length) {
     await ctx.reply('⚠️ Could not read the photo. Please try again.');
     return;
@@ -859,6 +885,7 @@ export async function handleText(ctx: BotContext): Promise<void> {
   // Create flows take priority — user is typing a name, not an answer
   if (step === 'CREATING_CHAPTER') { await handleCreateChapterText(ctx, text); return; }
   if (step === 'CREATING_TOPIC')   { await handleCreateTopicText(ctx, text);   return; }
+  if (inTestMode(ctx.session))     { await handleTestText(ctx);                return; }
   if (inPaperMode(ctx.session))    { await handlePaperText(ctx);               return; }
 
   if (step !== 'AWAITING_ANSWER' || !questionType) {
@@ -901,6 +928,8 @@ export async function handleCallback(ctx: BotContext): Promise<void> {
 
   // Uploaded papers (/paper)
   if (data.startsWith('ppr_')) return handlePaperCallback(ctx, data);
+  // Questions added to a test (/test)
+  if (data.startsWith('tq_'))  return handleTestCallback(ctx, data);
 
   // Navigation — subjects
   if (data.startsWith('sel_sub:')) return selectSubject(ctx, data.slice(8));
@@ -934,12 +963,20 @@ export async function handleCallback(ctx: BotContext): Promise<void> {
 // parsing/chunking/embedding logic belongs here — that's rag.service.ts's
 // job, and this handler has no knowledge of how ingestion actually works.
 
+const TEST_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
 export async function handleDocument(ctx: BotContext): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const document = (ctx.message as any)?.document as
-    | { file_id: string; file_name?: string; mime_type?: string }
+    | { file_id: string; file_unique_id: string; file_name?: string; mime_type?: string }
     | undefined;
   if (!document) return;
+
+  // /test mode: photos sent "as file" (full quality) are questions too.
+  if (inTestMode(ctx.session) && TEST_IMAGE_TYPES.has(document.mime_type ?? '')) {
+    await handleTestPhoto(ctx, { fileId: document.file_id, fileUniqueId: document.file_unique_id });
+    return;
+  }
 
   if (document.mime_type !== 'application/pdf') {
     await ctx.reply('📄 Only PDF documents are accepted for the Scientia knowledge base.');

@@ -84,3 +84,77 @@ export async function countTodayUploads(teacherId: string): Promise<number> {
     },
   });
 }
+
+// ── /test: school → batch → test ──────────────────────────────────────────────
+// Same scope as the website: the teacher's own schools, own batches, own tests.
+
+export interface CatalogSchool { id: string; name: string; }
+export interface CatalogBatch  { id: string; name: string; }
+export interface CatalogTest {
+  id: string;
+  name: string;
+  batchId: string | null;
+  scheduledAt: Date;
+  questionCount: number;
+  /** A student has started: no questions can be added any more. */
+  locked: boolean;
+}
+
+export async function getTeacherSchools(teacherId: string): Promise<CatalogSchool[]> {
+  const rows = await prisma.teacherOrganisation.findMany({
+    where:   { teacherId },
+    select:  { organisation: { select: { id: true, name: true } } },
+    orderBy: { organisation: { name: 'asc' } },
+  });
+  return rows.map((r) => r.organisation);
+}
+
+export async function getSchoolBatches(teacherId: string, organisationId: string): Promise<CatalogBatch[]> {
+  return prisma.batch.findMany({
+    where:   { teacherId, organisationId },
+    orderBy: { name: 'asc' },
+    select:  { id: true, name: true },
+  });
+}
+
+const testSelect = {
+  id: true, name: true, batchId: true, scheduledAt: true,
+  _count: { select: { testQuestions: true, attempts: true } },
+} as const;
+
+function toCatalogTest(t: {
+  id: string; name: string; batchId: string | null; scheduledAt: Date;
+  _count: { testQuestions: number; attempts: number };
+}): CatalogTest {
+  return {
+    id: t.id, name: t.name, batchId: t.batchId, scheduledAt: t.scheduledAt,
+    questionCount: t._count.testQuestions, locked: t._count.attempts > 0,
+  };
+}
+
+/** Newest first: the test being prepared is usually the latest one. */
+export async function getBatchTests(teacherId: string, batchId: string): Promise<CatalogTest[]> {
+  const tests = await prisma.test.findMany({
+    where:   { teacherId, batchId },
+    orderBy: { scheduledAt: 'desc' },
+    select:  testSelect,
+  });
+  return tests.map(toCatalogTest);
+}
+
+/** The test with its section names in paper order; null unless the teacher owns it. */
+export async function getTeacherTest(
+  teacherId: string,
+  testId: string,
+): Promise<(CatalogTest & { sections: string[] }) | null> {
+  const test = await prisma.test.findFirst({
+    where:  { id: testId, teacherId },
+    select: {
+      ...testSelect,
+      testQuestions: { select: { section: true }, orderBy: { position: 'asc' } },
+    },
+  });
+  if (!test) return null;
+  const sections = [...new Set(test.testQuestions.map((q) => q.section).filter((s): s is string => !!s))];
+  return { ...toCatalogTest(test), sections };
+}

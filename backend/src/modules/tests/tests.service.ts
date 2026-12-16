@@ -22,6 +22,7 @@ import type {
   CorrectAnswerSnapshot,
 } from '@scientia/types';
 import { Prisma } from '@prisma/client';
+import type { QuestionContent } from '../papers/paper-file';
 
 // ─── DTOs ────────────────────────────────────────────────────────────────────
 
@@ -530,6 +531,46 @@ async function createPublishedQuestion(
   });
 }
 
+// ─── Photo questions from Telegram ───────────────────────────────────────────
+
+export type PictureQuestionInput = QuestionContent & { imageUrl: string; section: string | null };
+
+/**
+ * Adds photographed questions after a test's last question: all of them or,
+ * if anything fails, none. Same rule as adding one on the website — refused
+ * once a student has started. Returns the question numbers they got.
+ */
+export async function addPictureQuestions(
+  testId: string,
+  teacherId: string,
+  questions: PictureQuestionInput[],
+): Promise<{ first: number; last: number; total: number }> {
+  const result = await withUnstartedTest(testId, teacherId, async (tx) => {
+    const [agg, before] = await Promise.all([
+      tx.testQuestion.aggregate({ where: { testId }, _max: { position: true } }),
+      tx.testQuestion.count({ where: { testId } }),
+    ]);
+    const start = (agg._max.position ?? 0) + 1;
+    await tx.testQuestion.createMany({
+      data: questions.map((q, i) => ({
+        testId,
+        originalQuestionId: null,
+        questionImageUrl: q.imageUrl,
+        questionType: q.questionType,
+        optionsJson: q.optionsJson as unknown as Prisma.InputJsonValue,
+        correctAnswerJson: q.correctAnswerJson as unknown as Prisma.InputJsonValue,
+        position: start + i,
+        section: q.section,
+      })),
+    });
+    // Numbers as students see them: positions can have gaps after a delete.
+    return { first: before + 1, last: before + questions.length, total: before + questions.length };
+  });
+
+  await invalidate(CACHE_KEYS.teacherTests(teacherId));
+  return result;
+}
+
 // ─── Analytics ────────────────────────────────────────────────────────────────
 
 export async function getTestAnalytics(testId: string, teacherId: string) {
@@ -543,7 +584,14 @@ export async function getTestAnalytics(testId: string, teacherId: string) {
     }),
     prisma.attempt.findMany({
       where: { testId, status: 'IN_PROGRESS' },
-      select: { id: true, studentId: true, testId: true, startedAt: true, student: { select: { username: true } } },
+      select: {
+        id: true,
+        studentId: true,
+        testId: true,
+        startedAt: true,
+        isLate: true,
+        student: { select: { username: true } },
+      },
       orderBy: { startedAt: 'asc' },
     }),
   ]);
@@ -561,7 +609,7 @@ export async function getTestAnalytics(testId: string, teacherId: string) {
     CACHE_KEYS.analytics(testId),
     TTL.ANALYTICS,
     async () => {
-      const attempts = await prisma.attempt.findMany({
+      const finished = await prisma.attempt.findMany({
         // EXPIRED = time ran out; still a scored attempt that belongs in the results.
         where: { testId, status: { in: ['SUBMITTED', 'EXPIRED'] } },
         include: {
@@ -570,6 +618,17 @@ export async function getTestAnalytics(testId: string, teacherId: string) {
         },
         orderBy: { score: 'desc' },
       });
+      // Written after the test ended by students who missed it: listed for
+      // the teacher, but left out of the class scores, chart and summary.
+      const attempts = finished.filter((a) => !a.isLate);
+      const lateAttempts = finished
+        .filter((a) => a.isLate)
+        .map((a) => ({
+          attemptId: a.id,
+          username: a.student.username,
+          score: a.score ?? 0,
+          submittedAt: a.submittedAt?.toISOString() ?? null,
+        }));
 
       const students = attempts.map((a) => ({
         attemptId: a.id,
@@ -592,13 +651,14 @@ export async function getTestAnalytics(testId: string, teacherId: string) {
               : null,
         },
         students,
+        lateAttempts,
       };
     },
   );
 
   // Who is writing right now (never cached). Past the deadline they were
-  // all just closed above.
-  const inProgress = (overdue ? [] : open).map((a) => ({
+  // all just closed above. A late attempt is not part of the class sitting.
+  const inProgress = (overdue ? [] : open.filter((a) => !a.isLate)).map((a) => ({
     attemptId: a.id,
     username: a.student.username,
     startedAt: a.startedAt.toISOString(),

@@ -1,6 +1,6 @@
 import { prisma } from '../../lib/prisma';
 import { expireStudentOverdueAttempts } from '../attempts/attempts.service';
-import { testEndsAt } from '../attempts/attempt-window';
+import { attemptDeadline } from '../attempts/attempt-window';
 import { NotFoundError, ForbiddenError } from '../../shared/errors';
 import {
   visibleBatchWhere,
@@ -101,7 +101,8 @@ export async function listStudentAttempts(studentId: string) {
     correctCount: a.correctCount,
     wrongCount: a.wrongCount,
     unattemptedCount: a.unattemptedCount,
-    deadline: testEndsAt(a.test).toISOString(),
+    deadline: attemptDeadline(a, a.test).toISOString(),
+    isLate: a.isLate,
     testName: a.test.name,
     questionCount: a.test._count.testQuestions,
     institute: toInstituteRef(a.test.batch?.organisation),

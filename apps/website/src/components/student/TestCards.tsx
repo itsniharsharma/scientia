@@ -8,7 +8,8 @@ const time = (iso: string | number) =>
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
-export type TestState = 'live' | 'in-progress' | 'upcoming' | 'finished' | 'closed';
+/** `missed`: over for the class and never started; it can still be written late. */
+export type TestState = 'live' | 'in-progress' | 'upcoming' | 'finished' | 'missed';
 
 export function testState(t: ScheduledTestDto, now = Date.now()): TestState {
   if (t.attemptStatus === 'SUBMITTED' || t.attemptStatus === 'EXPIRED') return 'finished';
@@ -17,7 +18,7 @@ export function testState(t: ScheduledTestDto, now = Date.now()): TestState {
   const end = Date.parse(t.endsAt);
   if (now < start) return 'upcoming';
   if (now < end) return 'live';
-  return 'closed';
+  return 'missed';
 }
 
 function Source({ institute, batchName }: Pick<ScheduledTestDto, 'institute' | 'batchName'>) {
@@ -60,12 +61,24 @@ export function ScheduledTestCard({ test }: { test: ScheduledTestDto }) {
         Live · ends {time(test.endsAt)}
       </span>
     ),
-    'in-progress': <span className="badge badge-amber">In progress · ends {time(test.endsAt)}</span>,
+    'in-progress': (
+      <>
+        <span className="badge badge-amber">In progress · ends {time(test.endsAt)}</span>
+        {test.missed && <span className="badge badge-gray">Late attempt</span>}
+      </>
+    ),
     upcoming: <span className="badge badge-blue">{day(test.scheduledAt)} · {time(test.scheduledAt)}</span>,
     finished: (
       <span className="badge badge-gray">{test.attemptStatus === 'EXPIRED' ? 'Time ran out' : 'Submitted'}</span>
     ),
-    closed: <span className="badge badge-gray">Missed</span>,
+    missed: (
+      <>
+        <span className="badge badge-red">Missed</span>
+        <span className="text-xs text-ink-500 dark:text-ink-400">
+          {test.durationMinutes} min · practice, not ranked
+        </span>
+      </>
+    ),
   }[state];
 
   const action = {
@@ -73,7 +86,7 @@ export function ScheduledTestCard({ test }: { test: ScheduledTestDto }) {
     'in-progress': { label: 'Continue', cls: 'btn-primary' },
     upcoming: { label: 'Details', cls: 'btn-secondary' },
     finished: { label: 'Result', cls: 'btn-secondary' },
-    closed: { label: 'Details', cls: 'btn-secondary' },
+    missed: { label: 'Attempt now', cls: 'btn-secondary' },
   }[state];
 
   return (
@@ -115,6 +128,7 @@ export function AttemptCard({ attempt }: { attempt: AttemptSummaryDto }) {
         <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
           {day(when)}
           {attempt.status === 'IN_PROGRESS' && ' · in progress'}
+          {attempt.isLate && ' · late attempt'}
         </p>
         {done && total > 0 && (
           <div className="mt-3 flex h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800">

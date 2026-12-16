@@ -72,3 +72,17 @@ export function clearUploadFlow(session: TelegramSession): TelegramSession {
   } = session;
   return rest;
 }
+
+/** Leaves /test mode (school → batch → test); question-bank context is kept. */
+export function clearTestMode(session: TelegramSession): TelegramSession {
+  const {
+    testMode: _m,
+    tqSchoolId: _s, tqSchoolName: _sn,
+    tqBatchId: _b, tqBatchName: _bn,
+    tqTestId: _t, tqTestName: _tn,
+    tqSection: _sec, tqAnswers: _a,
+    ...rest
+  } = session;
+  const testStep = rest.step?.startsWith('TEST_');
+  return testStep ? { ...rest, step: undefined } : rest;
+}

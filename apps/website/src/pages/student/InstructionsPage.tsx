@@ -74,16 +74,23 @@ export function InstructionsPage() {
   const isResume = test.attemptStatus === 'IN_PROGRESS';
   const startsAt = Date.parse(test.scheduledAt);
   const endsAt = Date.parse(test.endsAt);
+  // Over for the class: writing it now is a late attempt with the full time.
+  const missed = !!test.missed;
   const notYet = !isResume && now < startsAt;
   const minutesLeft = Math.max(0, Math.floor((endsAt - now) / 60_000));
-  const late = !notYet && minutesLeft < test.durationMinutes;
+  const late = !missed && !notYet && minutesLeft < test.durationMinutes;
   const timeOfDay = (ms: number) =>
     new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
   const dateLabel = new Date(startsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const wrongMark = test.marksWrong === 0 ? '0' : `−${Math.abs(test.marksWrong)}`;
 
+  const timing = !missed
+    ? `The test closes at ${timeOfDay(endsAt)} for everyone, whenever you start. The timer can’t be paused.`
+    : isResume
+      ? `Your time runs out at ${timeOfDay(endsAt)}. The timer can’t be paused.`
+      : `You get the full ${test.durationMinutes} minutes from the moment you start. The timer can’t be paused.`;
   const rules = [
-    `The test closes at ${timeOfDay(endsAt)} for everyone, whenever you start. The timer can’t be paused.`,
+    timing,
     'Answers save automatically as you go.',
     'If your connection drops, answers stay on this device and are sent when you’re back online. Refreshing or reopening the test picks up where you left off.',
     'The test submits itself when the timer reaches zero.',
@@ -147,6 +154,16 @@ export function InstructionsPage() {
         </div>
 
         <div className="border-t border-ink-100 bg-ink-50/60 px-6 py-5 sm:px-8 dark:border-ink-800 dark:bg-ink-900/40">
+          {missed && !isResume && (
+            <div className="notice notice-info mb-4 flex gap-3">
+              <Icon name="clock" size={18} className="mt-0.5 shrink-0" />
+              <p>
+                You missed this test: it ended on {dateLabel} at {timeOfDay(endsAt)}.
+                You can still write it now for practice. You’ll see your score and the solutions as soon as you
+                submit, but it <strong>won’t be counted in the class results</strong>.
+              </p>
+            </div>
+          )}
           {late && !isResume && (
             <div className="notice notice-warn mb-4">
               This test opened at {timeOfDay(startsAt)} and closes at {timeOfDay(endsAt)}. If you start now you’ll have
@@ -160,7 +177,11 @@ export function InstructionsPage() {
           )}
           <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-center text-xs text-ink-500 sm:text-left dark:text-ink-400">
-              {notYet ? `Opens at ${timeOfDay(startsAt)}` : `Closes at ${timeOfDay(endsAt)}`}
+              {notYet
+                ? `Opens at ${timeOfDay(startsAt)}`
+                : missed && !isResume
+                  ? `${test.durationMinutes} min from when you start`
+                  : `Closes at ${timeOfDay(endsAt)}`}
             </p>
             <button
               onClick={() => {
@@ -176,7 +197,9 @@ export function InstructionsPage() {
                   ? `Starts in ${countdown(startsAt - now)}`
                   : isResume
                     ? 'Resume exam'
-                    : 'Start exam'}
+                    : missed
+                      ? 'Attempt now'
+                      : 'Start exam'}
               {!startMutation.isPending && !notYet && <Icon name="arrowRight" size={18} />}
             </button>
           </div>

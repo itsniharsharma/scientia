@@ -4,6 +4,7 @@ import type { UploadQuestionType } from '../types';
 
 // Accepts both A–D letters and 1–4 numbers — normalised to letters before DB write
 const VALID_OPTION_INPUTS = new Set(['A', 'B', 'C', 'D', '1', '2', '3', '4']);
+const DIGIT_TO_LETTER: Record<string, string> = { '1': 'A', '2': 'B', '3': 'C', '4': 'D' };
 
 export class ValidationService {
   async validate(input: {
@@ -55,7 +56,8 @@ function validateAnswer(type: UploadQuestionType, raw: string): void {
     }
     case 'MULTI': {
       const chars = answer.toUpperCase().split('');
-      const unique = new Set(chars);
+      // "A1" names option A twice: compare options, not characters.
+      const unique = new Set(chars.map(c => DIGIT_TO_LETTER[c] ?? c));
       const allValid = chars.every(c => VALID_OPTION_INPUTS.has(c));
       if (chars.length === 0 || !allValid || unique.size !== chars.length) {
         throw new UploadValidationError(

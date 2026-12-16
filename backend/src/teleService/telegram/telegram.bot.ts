@@ -5,6 +5,7 @@ import { allowlistGuard, teacherGuard } from './telegram.guards';
 import { logger } from '../../shared/logger';
 import * as handlers from './telegram.handlers';
 import { handlePaperCommand } from './telegram.paper';
+import { handleTestCommand } from './telegram.test-upload';
 
 // ── Lazy singleton ────────────────────────────────────────────────────────────
 // The bot is NOT created at module load — only when first requested.
@@ -54,6 +55,7 @@ function buildBot(token: string): Telegraf<BotContext> {
   bot.command('cancel',   handlers.handleCancel   as never);
   bot.command('cleanup',  handlers.handleCleanup  as never);
   bot.command('paper',    handlePaperCommand       as never);
+  bot.command('test',     handleTestCommand        as never);
 
   // ── 6. Callback queries (inline keyboard buttons) ─────────────────────────
   bot.on('callback_query', handlers.handleCallback as never);

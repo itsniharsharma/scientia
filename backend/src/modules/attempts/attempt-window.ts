@@ -16,11 +16,27 @@ export interface TestWindow {
 }
 
 /**
- * End of the test, and so every student's deadline: scheduledAt + duration.
- * Answers and solutions open at this moment too.
+ * End of the test for the class, and so every on-time student's deadline:
+ * scheduledAt + duration. Answers and solutions open at this moment too.
  */
 export function testEndsAt(test: TestWindow): Date {
   return new Date(test.scheduledAt.getTime() + test.durationMinutes * 60_000);
+}
+
+export interface AttemptTiming {
+  startedAt: Date;
+  /** Started after the test ended (the student missed it). */
+  isLate: boolean;
+}
+
+/**
+ * When this attempt's time runs out. On time: the end of the test, whenever
+ * the student started. Late (the test was already over): the full duration
+ * from the student's own start.
+ */
+export function attemptDeadline(attempt: AttemptTiming, test: TestWindow): Date {
+  if (!attempt.isLate) return testEndsAt(test);
+  return new Date(attempt.startedAt.getTime() + test.durationMinutes * 60_000);
 }
 
 /** Past the deadline, including the in-flight grace: nothing more can be accepted. */

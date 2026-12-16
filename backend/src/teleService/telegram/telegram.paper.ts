@@ -15,7 +15,7 @@ import { randomUUID } from 'crypto';
 import { Markup } from 'telegraf';
 import type { BotContext, TelegramSession } from './telegram.types';
 import type { UploadQuestionType } from '../types';
-import { setSession } from './telegram.session';
+import { setSession, clearTestMode } from './telegram.session';
 import { telegramAdapter } from './telegram.adapter';
 import { checkUploadRateLimit } from './telegram.rate-limit';
 import { typeLabel, getAnswerFormatHint, normalizeAnswer } from './telegram.answers';
@@ -200,6 +200,12 @@ function summary(session: TelegramSession): string {
 // ── Actions ───────────────────────────────────────────────────────────────────
 
 export async function handlePaperCommand(ctx: BotContext): Promise<void> {
+  if (ctx.session.step === 'TEST_SAVING') {
+    await ctx.reply('⏳ Still saving the questions. Please wait.');
+    return;
+  }
+  // /paper leaves /test mode; anything collected there is dropped.
+  if (ctx.session.testMode) ctx.session = clearTestMode(ctx.session);
   if (ctx.session.step && !isPaperStep(ctx.session)) {
     await ctx.reply('⏳ Finish or /cancel the current upload first.');
     return;

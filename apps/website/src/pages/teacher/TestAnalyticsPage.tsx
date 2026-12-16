@@ -166,6 +166,7 @@ export function TestAnalyticsPage() {
   const flaggedStudents = students.filter((s) => s.integrity.flagged);
   const flaggedNames = new Set(flaggedStudents.map((s) => s.username));
   const inProgress = data.inProgress ?? [];
+  const lateAttempts = data.lateAttempts ?? [];
 
   // recharts renders via inline SVG attributes, not Tailwind classes — these
   // need to switch by hand based on the current theme.
@@ -251,6 +252,29 @@ export function TestAnalyticsPage() {
         )}
       </div>
 
+      {lateAttempts.length > 0 && (
+        <div className="card p-5 sm:p-6">
+          <h2 className="section-title">Written after the test</h2>
+          <p className="mt-1 text-sm text-ink-500 dark:text-ink-400">
+            Students who missed the test and wrote it later. They aren’t counted in the scores and chart above.
+          </p>
+          <ul className="mt-4 divide-y divide-ink-100 dark:divide-ink-800">
+            {lateAttempts.map((a) => (
+              <li key={a.attemptId} className="flex items-center gap-3 py-2.5 text-sm">
+                <span className="min-w-0 flex-1 truncate font-medium text-ink-900 dark:text-white">{a.username}</span>
+                {a.submittedAt && (
+                  <span className="shrink-0 text-xs text-ink-500 dark:text-ink-400">
+                    {new Date(a.submittedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                  </span>
+                )}
+                <span className="tabular w-12 shrink-0 text-right font-display font-bold text-ink-900 dark:text-white">
+                  {a.score}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

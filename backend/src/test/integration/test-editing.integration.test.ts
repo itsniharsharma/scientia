@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'crypto';
 import { prisma } from '../../lib/prisma';
 import { RUN_ID } from './helpers';
-import { createTestQuestion, reorderTestQuestions } from '../../modules/tests/tests.service';
+import { createTestQuestion, reorderTestQuestions, addPictureQuestions } from '../../modules/tests/tests.service';
+import { pictureQuestionContent } from '../../modules/papers/paper-file';
 import { startAttempt, saveResponses, submitAttempt, rescoreTest } from '../../modules/attempts/attempts.service';
 
 const skipIfNoDb = !process.env.DATABASE_URL ? it.skip : it;
@@ -105,6 +106,40 @@ describe('Editing a test while students start it', () => {
     expect(slots).toBe(questions);
     expect(attempt.questions).toHaveLength(questions);
     if (add.status === 'rejected') expect(questions).toBe(3);
+  });
+
+  skipIfNoDb('photo questions from Telegram go after the last question, all together, and score like any other', async () => {
+    const test = await makeTest(3, 'SCHEDULED');
+    // A deleted question leaves a gap in positions; numbers still follow on.
+    await prisma.testQuestion.deleteMany({ where: { testId: test.id, position: 2 } });
+    const photo = (type: 'SINGLE' | 'MULTI' | 'INTEGER', answer: string, n: number) => ({
+      ...pictureQuestionContent(type, answer, randomUUID), imageUrl: `https://img/${n}.webp`, section: 'Chemistry',
+    });
+
+    const numbers = await addPictureQuestions(test.id, teacherId, [photo('SINGLE', 'B', 1), photo('MULTI', 'CD', 2), photo('INTEGER', '23', 3)]);
+    expect(numbers).toEqual({ first: 3, last: 5, total: 5 });
+    const added = await prisma.testQuestion.findMany({ where: { testId: test.id, position: { gt: 3 } }, orderBy: { position: 'asc' } });
+    expect(added.map((q) => [q.position, q.questionType, q.questionImageUrl, q.section])).toEqual([
+      [4, 'SINGLE_CHOICE', 'https://img/1.webp', 'Chemistry'],
+      [5, 'MULTI_CHOICE', 'https://img/2.webp', 'Chemistry'],
+      [6, 'INTEGER', 'https://img/3.webp', 'Chemistry'],
+    ]);
+
+    // A student answering the multi and integer questions right gets full marks for them.
+    const attempt = await startAttempt(studentId, test.id);
+    const multi = attempt.questions.find((q) => q.questionType === 'MULTI_CHOICE')!;
+    const integer = attempt.questions.find((q) => q.questionType === 'INTEGER')!;
+    await saveResponses(attempt.id, studentId, {
+      responses: [
+        { testQuestionId: multi.id, selectedAnswerJson: { type: 'choice', optionIds: multi.optionsJson.slice(2, 4).map((o) => o.id) } },
+        { testQuestionId: integer.id, selectedAnswerJson: { type: 'integer', value: 23 } },
+      ],
+    });
+    expect(await submitAttempt(attempt.id, studentId)).toMatchObject({ correctCount: 2, wrongCount: 0 });
+
+    // Started: nothing more can be added.
+    await expect(addPictureQuestions(test.id, teacherId, [photo('SINGLE', 'A', 4)])).rejects.toThrow(/already started/);
+    expect(await prisma.testQuestion.count({ where: { testId: test.id } })).toBe(5);
   });
 
   skipIfNoDb('autosave writes and returns every answer in one go, and nothing after submit', async () => {

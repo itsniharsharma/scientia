@@ -1,5 +1,6 @@
 import type { Context } from 'telegraf';
 import type { UploadQuestionType } from '../types';
+import type { SheetAnswer } from './telegram.answer-sheet';
 
 export type ConversationStep =
   | 'AWAITING_TYPE'
@@ -12,7 +13,10 @@ export type ConversationStep =
   | 'PAPER_AWAITING_TYPE'   // /paper: photo received, waiting for the question type
   | 'PAPER_AWAITING_ANSWER' // /paper: type chosen, waiting for the answer
   | 'PAPER_CONFIRMING'      // /paper: everything given, waiting for Save
-  | 'PAPER_UPLOADING';      // /paper: lock against double-tap, like UPLOADING_IN_PROGRESS
+  | 'PAPER_UPLOADING'       // /paper: lock against double-tap, like UPLOADING_IN_PROGRESS
+  | 'TEST_SECTION'          // /test: test chosen, waiting for which section the questions go in
+  | 'TEST_COLLECTING'       // /test: taking photos and answers
+  | 'TEST_SAVING';          // /test: lock against double-tap, like UPLOADING_IN_PROGRESS
 
 export interface TelegramSession {
   // Cached teacher identity — populated on first auth, persists in session
@@ -40,6 +44,22 @@ export interface TelegramSession {
   paperName?:           string;
   paperQuestionId?:     string;
   paperQuestionNumber?: number;
+
+  // /test mode — adding photographed questions to a test: school → batch →
+  // test, then photos (any number, albums too) and one answer per photo.
+  // While testMode is set, photos go to the test, not the question bank.
+  // The photos themselves are in telegram.test-photos.ts, not here.
+  testMode?:     true;
+  tqSchoolId?:   string;
+  tqSchoolName?: string;
+  tqBatchId?:    string;
+  tqBatchName?:  string;
+  tqTestId?:     string;
+  tqTestName?:   string;
+  /** Section the new questions join; unset when the test has none. */
+  tqSection?:    string;
+  /** Answers typed so far, one per photo in order. */
+  tqAnswers?:    SheetAnswer[];
 
   // Pagination cursors
   subjectPage?: number;

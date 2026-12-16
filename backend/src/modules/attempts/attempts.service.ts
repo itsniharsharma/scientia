@@ -8,8 +8,7 @@ import {
 import { getCached, invalidate, CACHE_KEYS, TTL } from '../../shared/cache';
 import { logger } from '../../shared/logger';
 import { scoreResponse, isAttempted, computeSectionScores, type MarkingScheme } from './score.service';
-import { resolveTestStatus } from '../tests/tests.utils';
-import { isPastGrace, testEndsAt } from './attempt-window';
+import { attemptDeadline, isPastGrace, testEndsAt } from './attempt-window';
 import {
   visibleTestWhere,
   visibleAttemptWhere,
@@ -58,6 +57,7 @@ function toAttemptDto(a: AttemptRecord, deadline: Date): AttemptDto {
     wrongCount: a.wrongCount,
     unattemptedCount: a.unattemptedCount,
     deadline: deadline.toISOString(),
+    isLate: a.isLate,
   };
 }
 
@@ -106,7 +106,7 @@ function buildAttemptWithDetails(
   test: TestForAttempt,
   savedResponses: Prisma.ResponseGetPayload<Record<string, never>>[],
 ): AttemptWithDetailsDto {
-  const deadline = testEndsAt(test);
+  const deadline = attemptDeadline(attempt, test);
   const testMeta: AttemptTestMeta = {
     id: test.id,
     name: test.name,
@@ -124,7 +124,8 @@ function buildAttemptWithDetails(
     questions: test.testQuestions.map(toExamQuestion),
     responses: savedResponses.map(toResponseDto),
     serverNow: new Date().toISOString(),
-    reviewAvailableAt: deadline.toISOString(),
+    // Once the test is over for the class (already true for a late attempt).
+    reviewAvailableAt: testEndsAt(test).toISOString(),
     sections: attempt.status === 'IN_PROGRESS' ? [] : sectionScores(test, savedResponses),
   };
 }
@@ -307,6 +308,8 @@ type OpenAttempt = {
   id: string;
   studentId: string;
   testId: string;
+  startedAt: Date;
+  isLate: boolean;
   test: { scheduledAt: Date; durationMinutes: number };
 };
 
@@ -314,6 +317,8 @@ const openAttemptSelect = {
   id: true,
   studentId: true,
   testId: true,
+  startedAt: true,
+  isLate: true,
   test: { select: { scheduledAt: true, durationMinutes: true } },
 } as const;
 
@@ -324,7 +329,7 @@ export const expireOpenAttempts = (open: OpenAttempt[]) => expireAttempts(open);
 
 async function expireAttempts(open: OpenAttempt[]): Promise<number> {
   const now = Date.now();
-  const overdue = open.filter((a) => isPastGrace(testEndsAt(a.test), now));
+  const overdue = open.filter((a) => isPastGrace(attemptDeadline(a, a.test), now));
   if (overdue.length === 0) return 0;
 
   const ids = overdue.map((a) => a.id);
@@ -333,7 +338,7 @@ async function expireAttempts(open: OpenAttempt[]): Promise<number> {
     overdue.map((a) => ({
       attemptId: a.id,
       scores: scores.get(a.id)!,
-      close: { status: 'EXPIRED' as const, submittedAt: testEndsAt(a.test) },
+      close: { status: 'EXPIRED' as const, submittedAt: attemptDeadline(a, a.test) },
     })),
     ['IN_PROGRESS'],
   );
@@ -396,9 +401,18 @@ async function loadTest(testId: string): Promise<TestForAttempt | null> {
 /** The attempt, its test's window and its owner in one round trip. */
 async function attemptWindow(attemptId: string) {
   const [row] = await prisma.$queryRaw<
-    Array<{ studentId: string; testId: string; status: string; scheduledAt: Date; durationMinutes: number }>
+    Array<{
+      studentId: string;
+      testId: string;
+      status: string;
+      startedAt: Date;
+      isLate: boolean;
+      scheduledAt: Date;
+      durationMinutes: number;
+    }>
   >`
-    SELECT a."studentId", a."testId", a.status::text AS status, t."scheduledAt", t."durationMinutes"
+    SELECT a."studentId", a."testId", a.status::text AS status, a."startedAt", a."isLate",
+      t."scheduledAt", t."durationMinutes"
     FROM attempts a JOIN tests t ON t.id = a."testId"
     WHERE a.id = ${attemptId}`;
   return row ?? null;
@@ -427,14 +441,13 @@ export async function startAttempt(
   }
   if (existing) return resumeOrRefuse(existing, test, studentId);
 
-  const resolvedStatus = resolveTestStatus(test);
-  if (resolvedStatus === 'COMPLETED') {
-    throw new UnprocessableError('This test has ended.');
-  }
-  if (resolvedStatus !== 'SCHEDULED') {
+  // Only a scheduled test can be written: not a draft, and not one the
+  // teacher closed by hand (status COMPLETED), whatever its dates say.
+  if (test.status !== 'SCHEDULED') {
     throw new UnprocessableError('This test is not open for attempts');
   }
-  if (Date.now() < test.scheduledAt.getTime()) {
+  const now = Date.now();
+  if (now < test.scheduledAt.getTime()) {
     throw new UnprocessableError('This test has not started yet', {
       details: { startsAt: test.scheduledAt.toISOString() },
     });
@@ -442,6 +455,9 @@ export async function startAttempt(
   if (test.testQuestions.length === 0) {
     throw new UnprocessableError('This test has no questions');
   }
+  // Over for the class: a student who missed it may still write it. That
+  // attempt is timed from its own start and kept out of the class results.
+  const isLate = now >= testEndsAt(test).getTime();
 
   let attempt: AttemptRecord;
   let responses: Prisma.ResponseGetPayload<Record<string, never>>[];
@@ -455,7 +471,7 @@ export async function startAttempt(
       const ids = (
         await tx.testQuestion.findMany({ where: { testId }, select: { id: true }, orderBy: { position: 'asc' } })
       ).map((q) => q.id);
-      const created = await tx.attempt.create({ data: { studentId, testId } });
+      const created = await tx.attempt.create({ data: { studentId, testId, isLate } });
       const rows = await tx.response.createManyAndReturn({
         data: ids.map((testQuestionId) => ({ attemptId: created.id, testQuestionId })),
       });
@@ -512,7 +528,7 @@ async function openAttempt(
 ): Promise<AttemptWithDetailsDto> {
   // Past this student's deadline (and the grace for answers in flight):
   // score and close it now, so the client goes straight to the result.
-  const deadline = testEndsAt(test);
+  const deadline = attemptDeadline(attempt, test);
   if (attempt.status === 'IN_PROGRESS' && isPastGrace(deadline)) {
     attempt =
       (await finalizeAttempt(attempt.id, 'EXPIRED', deadline)) ??
@@ -537,7 +553,7 @@ export async function saveResponses(
   if (attempt.status !== 'IN_PROGRESS') {
     throw new UnprocessableError('This attempt is no longer active', { code: ATTEMPT_ERRORS.CLOSED });
   }
-  if (isPastGrace(testEndsAt(attempt))) {
+  if (isPastGrace(attemptDeadline(attempt, attempt))) {
     throw new UnprocessableError('Test time has ended', { code: ATTEMPT_ERRORS.TIME_UP });
   }
   if (data.responses.length === 0) return [];
@@ -572,15 +588,15 @@ export async function submitAttempt(
   const attempt = await attemptWindow(attemptId);
   if (!attempt) throw new NotFoundError('Attempt not found');
   if (attempt.studentId !== studentId) throw new ForbiddenError('This is not your attempt');
-  const deadline = testEndsAt(attempt);
+  const deadline = attemptDeadline(attempt, attempt);
   if (attempt.status !== 'IN_PROGRESS') {
     throw new UnprocessableError('This attempt has already been submitted', { code: ATTEMPT_ERRORS.CLOSED });
   }
 
   // A submit arriving after the deadline (and its grace) is recorded as what
   // it is — an expiry at the deadline — not as an on-time submission.
-  const late = isPastGrace(deadline);
-  const finalAttempt = late
+  const overdue = isPastGrace(deadline);
+  const finalAttempt = overdue
     ? await finalizeAttempt(attemptId, 'EXPIRED', deadline)
     : await finalizeAttempt(attemptId, 'SUBMITTED');
   if (!finalAttempt) {
@@ -688,8 +704,9 @@ export async function getAttemptReview(attemptId: string, studentId: string) {
 // ─── Student Portal Queries ───────────────────────────────────────────────────
 
 /**
- * Tests the student can start or continue: open tests in their batches, plus
- * an attempt still inside the grace for answers in flight.
+ * Tests the student can start or continue: open tests in their batches, an
+ * attempt still inside the grace for answers in flight, and tests they
+ * missed (over for the class, never started), which they may still write late.
  */
 export async function listScheduledTests(studentId: string) {
   // Close anything of theirs that ran out, so statuses here are current.
@@ -697,12 +714,30 @@ export async function listScheduledTests(studentId: string) {
   return scheduledTests(studentId);
 }
 
+/**
+ * Longer than any test runs (the longest allowed is 480 minutes). A test that
+ * started before this can no longer be open, so it is only worth loading if
+ * the student never started it (missed) or is still writing it (late).
+ */
+const OPEN_LOOKBACK_MS = 24 * 60 * 60_000;
+
 async function scheduledTests(studentId: string) {
+  const now = Date.now();
   const tests = await prisma.test.findMany({
-    where: { status: 'SCHEDULED', ...visibleTestWhere(studentId) },
+    where: {
+      status: 'SCHEDULED',
+      ...visibleTestWhere(studentId),
+      // Skips the student's long-finished tests in the database, instead of
+      // loading their whole history on every visit and dropping it here.
+      OR: [
+        { scheduledAt: { gt: new Date(now - OPEN_LOOKBACK_MS) } },
+        { attempts: { none: { studentId } } },
+        { attempts: { some: { studentId, status: 'IN_PROGRESS' } } },
+      ],
+    },
     include: {
       _count: { select: { testQuestions: true } },
-      attempts: { where: { studentId }, select: { id: true, status: true } },
+      attempts: { where: { studentId }, select: { id: true, status: true, startedAt: true, isLate: true } },
       batch: { select: { name: true, organisation: instituteRefSelect } },
     },
     orderBy: { scheduledAt: 'asc' },
@@ -711,14 +746,18 @@ async function scheduledTests(studentId: string) {
   return tests
     .map((t) => {
       const attempt = t.attempts[0] ?? null;
-      const endsAt = testEndsAt(t);
-      const open =
-        resolveTestStatus(t) === 'SCHEDULED' ||
-        (attempt?.status === 'IN_PROGRESS' && !isPastGrace(endsAt));
-      return { t, attempt, endsAt, open };
+      const ended = now >= testEndsAt(t).getTime();
+      // This student's own deadline once they have started (a late attempt
+      // runs the full duration from its start); the test's end before that.
+      const endsAt = attempt ? attemptDeadline(attempt, t) : testEndsAt(t);
+      const shown =
+        !ended || // coming up or live
+        attempt === null || // missed: can still be written late
+        (attempt.status === 'IN_PROGRESS' && !isPastGrace(endsAt, now)); // still writing
+      return { t, attempt, endsAt, missed: ended && (attempt === null || attempt.isLate), shown };
     })
-    .filter((x) => x.open)
-    .map(({ t, attempt, endsAt }) => ({
+    .filter((x) => x.shown)
+    .map(({ t, attempt, endsAt, missed }) => ({
       id: t.id,
       name: t.name,
       batchName: t.batch?.name ?? null,
@@ -729,10 +768,14 @@ async function scheduledTests(studentId: string) {
       attemptId: attempt?.id ?? null,
       attemptStatus: (attempt?.status ?? null) as 'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED' | null,
       endsAt: endsAt.toISOString(),
+      missed,
       ...schemeOf(t),
       institute: toInstituteRef(t.batch?.organisation),
     }));
 }
+
+/** How many missed tests the dashboard lists (the Tests page has them all). */
+const DASHBOARD_MISSED = 4;
 
 export async function getStudentDashboard(studentId: string) {
   // Outside the cache: an attempt that just ran out must show up as a result.
@@ -742,7 +785,7 @@ export async function getStudentDashboard(studentId: string) {
     CACHE_KEYS.studentDashboard(studentId),
     TTL.STUDENT_DASHBOARD,
     async () => {
-      const [upcomingTests, recentAttempts, submittedStats] = await Promise.all([
+      const [tests, recentAttempts, statGroups] = await Promise.all([
         // Expiry already ran above: not a second time here.
         scheduledTests(studentId),
         prisma.attempt.findMany({
@@ -761,24 +804,31 @@ export async function getStudentDashboard(studentId: string) {
           orderBy: { submittedAt: 'desc' },
           take: 5,
         }),
-        prisma.attempt.aggregate({
+        // Late attempts count as written, but not toward the average: the
+        // answers were already out when they were taken.
+        prisma.attempt.groupBy({
+          by: ['isLate'],
           where: { ...visibleAttemptWhere(studentId), status: { in: ['SUBMITTED', 'EXPIRED'] } },
           _count: { id: true },
           _avg: { score: true },
         }),
       ]);
 
-      const totalAttempts = submittedStats._count.id;
-      const averageScore =
-        submittedStats._avg.score !== null ? Math.round(submittedStats._avg.score) : null;
+      const totalAttempts = statGroups.reduce((n, g) => n + g._count.id, 0);
+      const onTimeAvg = statGroups.find((g) => !g.isLate)?._avg.score ?? null;
+      const averageScore = onTimeAvg !== null ? Math.round(onTimeAvg) : null;
+      // Over for the class and never started; most recently missed first.
+      const missed = tests.filter((t) => t.missed && t.attemptStatus === null).reverse();
 
       return {
-        // Not started, or started and still open ("Continue").
-        upcomingTests: upcomingTests.filter(
-          (t) => t.attemptStatus === null || t.attemptStatus === 'IN_PROGRESS',
+        // Not started, or started and still open ("Continue"), late ones included.
+        upcomingTests: tests.filter(
+          (t) => t.attemptStatus === 'IN_PROGRESS' || (t.attemptStatus === null && !t.missed),
         ),
+        missedTests: missed.slice(0, DASHBOARD_MISSED),
+        missedCount: missed.length,
         recentAttempts: recentAttempts.map((a) => ({
-          ...toAttemptDto(a, testEndsAt(a.test)),
+          ...toAttemptDto(a, attemptDeadline(a, a.test)),
           testName: a.test.name,
           questionCount: a.test._count.testQuestions,
           institute: toInstituteRef(a.test.batch?.organisation),

@@ -27,8 +27,10 @@ export interface AttemptDto {
   correctCount: number | null;
   wrongCount: number | null;
   unattemptedCount: number | null;
-  /** When this student's time runs out: the test's end, or a teacher-granted extension. */
+  /** When this student's time runs out: the test's end, or for a late attempt the full duration from its start. */
   deadline: string;
+  /** Written after the test ended (the student missed it): not counted in the class results. */
+  isLate: boolean;
 }
 
 export interface MarkingScheme {
@@ -110,8 +112,10 @@ export interface ScheduledTestDto {
   attempted: boolean;
   attemptId: string | null;
   attemptStatus: AttemptStatus | null;
-  /** End of the window for this student (includes any extra time granted). */
+  /** End of the window for this student: the test's end, or a late attempt's own deadline. */
   endsAt: string;
+  /** Over for the class and the student never wrote it on time; they may still write it late. */
+  missed: boolean;
   marksCorrect: number;
   marksWrong: number;
   multiPartial: boolean;
@@ -126,6 +130,9 @@ export interface AttemptSummaryDto extends AttemptDto {
 
 export interface StudentDashboardDto {
   upcomingTests: ScheduledTestDto[];
+  /** Most recently missed first, at most a few; `missedCount` is the total. */
+  missedTests: ScheduledTestDto[];
+  missedCount: number;
   recentAttempts: AttemptSummaryDto[];
   stats: {
     totalAttempts: number;

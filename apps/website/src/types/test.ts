@@ -137,6 +137,15 @@ export interface TestAnalyticsDto {
   };
   students: TestAnalyticsStudentDto[];
   inProgress?: InProgressAttemptDto[];
+  /** Written after the test ended by students who missed it; not in the class results above. */
+  lateAttempts?: LateAttemptDto[];
+}
+
+export interface LateAttemptDto {
+  attemptId: string;
+  username: string;
+  score: number;
+  submittedAt: string | null;
 }
 
 // ─── Uploaded papers ──────────────────────────────────────────────────────────

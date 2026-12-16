@@ -102,6 +102,12 @@ export function ResultPage() {
             <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400">
               {submittedAt.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
             </p>
+            {attempt.isLate && (
+              <p className="mt-3 inline-flex items-start gap-1.5 rounded-lg bg-ink-50 px-2.5 py-1.5 text-xs font-medium text-ink-600 dark:bg-ink-800/60 dark:text-ink-300">
+                <Icon name="clock" size={14} className="mt-px shrink-0" />
+                Written after the test ended · not counted in the class results
+              </p>
+            )}
           </div>
         </div>
 

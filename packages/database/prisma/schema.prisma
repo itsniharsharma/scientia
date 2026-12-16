@@ -375,6 +375,9 @@ model Attempt {
   correctCount     Int?
   wrongCount       Int?
   unattemptedCount Int?
+  /// Started after the test ended for the class (the student missed it).
+  /// Timed from startedAt, and left out of the class results.
+  isLate           Boolean       @default(false)
   /// Unused since "Extra time" was removed (always null); drop in a later release.
   deadlineOverride DateTime?
   createdAt        DateTime      @default(now())
