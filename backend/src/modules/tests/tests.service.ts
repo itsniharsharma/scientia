@@ -167,22 +167,32 @@ export async function generateTest(
   return toTestWithQuestionsDto(raw!);
 }
 
+/** Latest test date first; on the same date, the newest created first. */
+function byTestDateDesc(a: TestDto, b: TestDto): number {
+  return (
+    Date.parse(b.scheduledAt) - Date.parse(a.scheduledAt) ||
+    Date.parse(b.createdAt) - Date.parse(a.createdAt)
+  );
+}
+
 export async function listTests(teacherId: string): Promise<TestDto[]> {
-  return getCached(
+  const tests = await getCached(
     CACHE_KEYS.teacherTests(teacherId),
     TTL.TEACHER_TESTS,
     async () => {
-      const tests = await prisma.test.findMany({
+      const rows = await prisma.test.findMany({
         where: { teacherId },
         include: {
           ...countInclude,
           batch: { select: { name: true } },
         },
-        orderBy: { createdAt: 'desc' },
       });
-      return tests.map(toTestDto);
+      return rows.map(toTestDto);
     },
   );
+  // Sorted after the cache read, so the order is right whichever server
+  // version wrote the cached copy.
+  return tests.sort(byTestDateDesc);
 }
 
 export async function getTest(

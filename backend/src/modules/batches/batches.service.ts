@@ -84,7 +84,8 @@ export async function getBatch(
       },
       tests: {
         include: { _count: { select: { testQuestions: true, attempts: true } } },
-        orderBy: { createdAt: 'desc' },
+        // By test date, latest first, as on the Tests page.
+        orderBy: [{ scheduledAt: 'desc' }, { createdAt: 'desc' }],
       },
     },
   });
